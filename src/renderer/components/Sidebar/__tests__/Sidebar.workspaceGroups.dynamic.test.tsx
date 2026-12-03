@@ -83,7 +83,7 @@ describe('Sidebar workspace groups', () => {
     expect(head('g1')!.getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('indents grouped rows one step on the guide, and leaves ungrouped rows at the list depth (#3273)', () => {
+  it('indents grouped rows one step on the guide; ungrouped rows sit under Unsorted (#3273, Winch)', () => {
     seed({ groups: [{ id: 'g1', name: 'Client A' }], members: { b: 'g1', c: 'g1' } });
     act(() => root.render(<Sidebar />));
     const list = row('b').closest('[role="group"]') as HTMLElement;
@@ -92,8 +92,12 @@ describe('Sidebar workspace groups', () => {
     expect(list.className).toContain('border-l');
     expect(list.className).toContain('border-[var(--border-soft)]');
     expect(row('c').closest('[role="group"]')).toBe(list);
-    expect(row('a').closest('.border-l')).toBeNull();
-    expect(row('d').closest('.border-l')).toBeNull();
+    // Winch: once a project exists, the rows in none are under "Unsorted",
+    // on the same guide, so every row reads as belonging to some header.
+    const unsorted = row('a').closest('[role="group"]') as HTMLElement;
+    expect(unsorted.getAttribute('aria-label')).toBe('Unsorted');
+    expect(row('d').closest('[role="group"]')).toBe(unsorted);
+    expect(unsorted.className).toContain('border-l');
   });
 
   it('a settled workspace goes to Settled, not to its group', () => {
@@ -139,7 +143,7 @@ describe('Sidebar workspace groups', () => {
     expect(topRows()).toContain('c');
   });
 
-  it('"New group…" makes a group holding the row and opens its name field', () => {
+  it('"New project…" makes a red project holding the row and opens its name field', () => {
     seed({ groups: [] });
     act(() => root.render(<Sidebar />));
     act(() => {
@@ -148,7 +152,8 @@ describe('Sidebar workspace groups', () => {
     act(() => { (document.querySelector('[data-workspace-action="move-to-group"]') as HTMLButtonElement).click(); });
     act(() => { (document.querySelector('[data-workspace-group-option="new"]') as HTMLButtonElement).click(); });
     const [group] = useStore.getState().workspaceGroups;
-    expect(group.name).toBe('New group');
+    expect(group.name).toBe('New project');
+    expect(group.color).toBe('red');
     expect(rowsIn(section(group.id)!)).toEqual(['b']);
     const input = document.querySelector('[data-testid="workspace-group-input"]') as HTMLInputElement;
     expect(input).not.toBeNull();
@@ -258,5 +263,87 @@ describe('Sidebar workspace groups', () => {
     act(() => { head('g1')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true })); });
     expect(document.querySelector('[data-workspace-group-menu]')).not.toBeNull();
     expect(document.querySelector('[data-workspace-group-action="rename"]')).not.toBeNull();
+  });
+
+  // ── Winch project tree (slice 1) ───────────────────────────────────────
+  const unsortedHead = () => document.querySelector('[data-unsorted-head]') as HTMLButtonElement | null;
+  const openMenu = (id: string) => act(() => {
+    head(id)!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+  });
+
+  it('draws no Unsorted header while there are no projects (the wmux list as before)', () => {
+    seed({ groups: [] });
+    act(() => root.render(<Sidebar />));
+    expect(unsortedHead()).toBeNull();
+    expect(topRows()).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('Unsorted folds from its header and remembers it in the store', () => {
+    seed({ groups: [{ id: 'g1', name: 'P' }], members: { a: 'g1' } });
+    act(() => useStore.setState({ unsortedCollapsed: false } as never));
+    act(() => root.render(<Sidebar />));
+    expect(unsortedHead()!.textContent).toContain('Unsorted');
+    expect(unsortedHead()!.textContent).toContain('3');
+    act(() => unsortedHead()!.click());
+    expect(useStore.getState().unsortedCollapsed).toBe(true);
+    expect(unsortedHead()!.getAttribute('aria-expanded')).toBe('false');
+    expect(row('b')).toBeUndefined();
+    act(() => unsortedHead()!.click());
+    expect(useStore.getState().unsortedCollapsed).toBe(false);
+  });
+
+  it('draws the project color as a dot before the name, and none without a color', () => {
+    seed({ groups: [{ id: 'g1', name: 'P1', color: 'red' }, { id: 'g2', name: 'P2' }], members: { a: 'g1', b: 'g2' } });
+    act(() => root.render(<Sidebar />));
+    expect(head('g1')!.querySelector('[data-project-color="red"]')).not.toBeNull();
+    expect(head('g2')!.querySelector('[data-project-color]')).toBeNull();
+  });
+
+  it('the header menu sets the color and pins the project to the top', () => {
+    seed({ groups: [{ id: 'g1', name: 'P1' }, { id: 'g2', name: 'P2' }], members: { a: 'g1', b: 'g2' } });
+    act(() => root.render(<Sidebar />));
+    openMenu('g2');
+    act(() => { (document.querySelector('[data-project-color-option="teal"]') as HTMLButtonElement).click(); });
+    expect(useStore.getState().workspaceGroups.find((g) => g.id === 'g2')?.color).toBe('teal');
+    openMenu('g2');
+    act(() => { (document.querySelector('[data-workspace-group-action="pin"]') as HTMLButtonElement).click(); });
+    expect(useStore.getState().workspaceGroups.map((g) => g.id)).toEqual(['g2', 'g1']);
+    const heads = [...document.querySelectorAll('[data-workspace-group-head]')].map((h) => h.getAttribute('data-workspace-group-head'));
+    expect(heads).toEqual(['g2', 'g1']);
+    expect(head('g2')!.getAttribute('aria-label')).toContain('pinned');
+  });
+
+  it('dropping a session row on a project header files it there; on Unsorted takes it out', () => {
+    seed({ groups: [{ id: 'g1', name: 'P1' }], members: { a: 'g1' } });
+    act(() => root.render(<Sidebar />));
+    const drop = (target: Element, index: number) => act(() => {
+      useStore.setState({ draggedWorkspaceIndex: index } as never);
+      const dt = { types: ['text/plain'], dropEffect: 'none' } as unknown as DataTransfer;
+      const over = new Event('dragover', { bubbles: true, cancelable: true }) as DragEvent;
+      Object.defineProperty(over, 'dataTransfer', { value: dt });
+      target.dispatchEvent(over);
+      const ev = new Event('drop', { bubbles: true, cancelable: true }) as DragEvent;
+      Object.defineProperty(ev, 'dataTransfer', { value: dt });
+      target.dispatchEvent(ev);
+    });
+    // c (index 2) is Unsorted: dropped on P1's header it joins P1.
+    drop(head('g1')!, 2);
+    expect(useStore.getState().workspaces.find((w) => w.id === 'c')?.groupId).toBe('g1');
+    expect(useStore.getState().draggedWorkspaceIndex).toBeNull();
+    // a (index 0) is in P1: dropped on Unsorted it leaves the project.
+    drop(unsortedHead()!, 0);
+    expect(useStore.getState().workspaces.find((w) => w.id === 'a')?.groupId).toBeUndefined();
+  });
+
+  it('never files a pinned session by a drop', () => {
+    seed({ groups: [{ id: 'g1', name: 'P1' }], members: { b: 'g1' }, pinned: ['a'] });
+    act(() => root.render(<Sidebar />));
+    act(() => {
+      useStore.setState({ draggedWorkspaceIndex: 0 } as never);
+      const ev = new Event('drop', { bubbles: true, cancelable: true }) as DragEvent;
+      Object.defineProperty(ev, 'dataTransfer', { value: { types: ['text/plain'] } });
+      head('g1')!.dispatchEvent(ev);
+    });
+    expect(useStore.getState().workspaces.find((w) => w.id === 'a')?.groupId).toBeUndefined();
   });
 });

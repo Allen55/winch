@@ -9,6 +9,7 @@ import { selectBotTaskOwners, withoutBotTasks } from './botTasks';
 import { partitionWorkspaceSettle, workspaceSettleGroupOf } from './workspaceSettleGroups';
 import WorkspaceSettleGroup from './WorkspaceSettleGroup';
 import WorkspaceGroupSection from './WorkspaceGroupSection';
+import UnsortedSection from './UnsortedSection';
 import { partitionWorkspaceGroups } from './workspaceGroupRows';
 import SidebarTaskGroup, { ClosedPaneTaskGroup } from './SidebarTaskGroup';
 import SidebarResizeHandle from './SidebarResizeHandle';
@@ -655,7 +656,19 @@ export default function Sidebar({ chrome = 'full' }: { chrome?: 'full' | 'sheet'
             {groupTree.top.map((node) => renderNode(node, groupTree.taskIds, true))}
           </WorkspaceGroupSection>
         )))}
-        {trees.rest.top.map((node) => renderNode(node, trees.rest.taskIds))}
+        {/* Winch project tree: once a project exists, the rows in none sit
+            under "Unsorted"; with no projects the list is drawn as before. */}
+        {workspaceGroups.length === 0
+          ? trees.rest.top.map((node) => renderNode(node, trees.rest.taskIds))
+          : (narrowed && trees.rest.top.length === 0 ? null : (
+            <UnsortedSection
+              count={trees.rest.top.length}
+              forceOpen={narrowed}
+              containsActive={!!shownActiveId && trees.rest.top.some((n) => n.id === shownActiveId || n.taskIds.includes(shownActiveId))}
+            >
+              {trees.rest.top.map((node) => renderNode(node, trees.rest.taskIds, true))}
+            </UnsortedSection>
+          ))}
         {/* Until the first lineage + ledger refresh lands, a task whose owner
             is not yet known to be gone is not called orphaned: it waits as a
             plain task row instead of flashing into the group. */}

@@ -1188,6 +1188,8 @@ details[open] > .wmux-chatv2-tool-line .wmux-chatv2-chevron { transform: rotate(
 .wmux-ws-group { margin-top: 4px; }
 .wmux-ws-group-head { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 24px; padding: 2px 4px; border-radius: 6px; font-size: 12px; font-weight: 500; color: color-mix(in srgb, var(--text-main) 70%, transparent); }
 button.wmux-ws-group-head:hover { background: var(--hover-fill); color: var(--text-main); }
+/* Winch project tree: a project or Unsorted header under a valid drag takes the hover fill as its drop mark (DESIGN.md › Bots › Folders). */
+.wmux-sidebar .wmux-ws-group-head[data-drop-target] { background: var(--hover-fill); color: var(--text-main); }
 /* Folded over the open workspace: the header wears that row's selection, so the
    selection never just disappears into a closed group. */
 .wmux-sidebar button.wmux-ws-group-head[data-holds-active] { background: var(--selection); color: var(--text-main); box-shadow: var(--select-ring); }
