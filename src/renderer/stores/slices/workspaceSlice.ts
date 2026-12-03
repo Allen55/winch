@@ -1878,6 +1878,7 @@ export const createWorkspaceSlice: StateCreator<StoreState, [['zustand/immer', n
       // drops the row back to the top level instead of hiding it).
       state.workspaceGroups = normalizeWorkspaceGroups(data.workspaceGroups);
       state.workspaceGroupRenamingId = null;
+      state.unsortedCollapsed = data.unsortedCollapsed === true;
       {
         const groupIds = new Set(state.workspaceGroups.map((g) => g.id));
         for (const ws of state.workspaces) {

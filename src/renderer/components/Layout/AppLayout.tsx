@@ -493,6 +493,8 @@ function buildSessionData(dumped: Map<string, boolean>): SessionData {
     sidebarBookmarkedIds: state.sidebarBookmarkedIds,
     // #3069 — the groups; each workspace's membership rides in `...ws` above.
     workspaceGroups: state.workspaceGroups,
+    // Winch: the "Unsorted" header's fold state (written only when folded).
+    ...(state.unsortedCollapsed ? { unsortedCollapsed: true } : {}),
     sidebarWidth: state.sidebarWidth,
     fileTreeVisible: state.fileTreeVisible,
     fileTreeWidth: state.fileTreeWidth,

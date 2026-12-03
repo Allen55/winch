@@ -46,7 +46,7 @@ describe('workspace groups', () => {
     const before = order();
     const id = store.getState().createWorkspaceGroup('  Client A ', b.id);
     expect(id).toBeTruthy();
-    expect(store.getState().workspaceGroups).toEqual([{ id, name: 'Client A' }]);
+    expect(store.getState().workspaceGroups).toEqual([{ id, name: 'Client A', color: 'red' }]);
     expect(groupOf(b.id)).toBe(id);
     expect(order()).toEqual(before);
   });
@@ -150,5 +150,142 @@ describe('workspace groups', () => {
     restored.getState().loadSession({ workspaces: [a, b], activeWorkspaceId: a.id, sidebarVisible: true } as SessionData);
     expect(restored.getState().workspaceGroups).toEqual([]);
     expect(restored.getState().workspaces.every((w) => w.groupId === undefined)).toBe(true);
+  });
+});
+
+// Winch project tree (slice 1): a group is a Project with a color, a pin, a
+// folder and drag-reorder; rows in no project sit under "Unsorted".
+describe('projects', () => {
+  let store: ReturnType<typeof createTestStore>;
+  let a: Workspace;
+  let b: Workspace;
+  const st = () => store.getState();
+  const groupIds = () => st().workspaceGroups.map((g) => g.id);
+  const group = (id: string) => st().workspaceGroups.find((g) => g.id === id);
+
+  beforeEach(() => {
+    a = createWorkspace('A', 1);
+    b = createWorkspace('B', 2);
+    store = createTestStore([a, b], a.id);
+  });
+
+  it('a new project starts red, unpinned, with no folder', () => {
+    const id = st().createWorkspaceGroup('Winch')!;
+    expect(group(id)).toEqual({ id, name: 'Winch', color: 'red' });
+  });
+
+  it('sets and clears the color, refusing an unknown id', () => {
+    const id = st().createWorkspaceGroup('Winch')!;
+    st().setWorkspaceGroupColor(id, 'teal');
+    expect(group(id)?.color).toBe('teal');
+    // @ts-expect-error — a stale or hand-made id clears instead of being stored
+    st().setWorkspaceGroupColor(id, 'chartreuse');
+    expect(group(id)).not.toHaveProperty('color');
+    st().setWorkspaceGroupColor(id, 'blue');
+    st().setWorkspaceGroupColor(id, undefined);
+    expect(group(id)).not.toHaveProperty('color');
+  });
+
+  it('pins to the end of the pinned projects and unpins to the top of the rest', () => {
+    const p1 = st().createWorkspaceGroup('P1')!;
+    const p2 = st().createWorkspaceGroup('P2')!;
+    const p3 = st().createWorkspaceGroup('P3')!;
+    st().setWorkspaceGroupPinned(p3, true);
+    expect(groupIds()).toEqual([p3, p1, p2]);
+    st().setWorkspaceGroupPinned(p2, true);
+    expect(groupIds()).toEqual([p3, p2, p1]);
+    st().setWorkspaceGroupPinned(p3, false);
+    expect(groupIds()).toEqual([p2, p3, p1]);
+    expect(group(p3)).not.toHaveProperty('pinned');
+    expect(group(p2)?.pinned).toBe(true);
+  });
+
+  it('pinning an already-pinned project changes nothing', () => {
+    const p1 = st().createWorkspaceGroup('P1')!;
+    const p2 = st().createWorkspaceGroup('P2')!;
+    st().setWorkspaceGroupPinned(p1, true);
+    const before = st().workspaceGroups;
+    st().setWorkspaceGroupPinned(p1, true);
+    st().setWorkspaceGroupPinned(p2, false);
+    expect(st().workspaceGroups).toBe(before);
+  });
+
+  it('drag-reorders projects, keeping pinned ones first', () => {
+    const p1 = st().createWorkspaceGroup('P1')!;
+    const p2 = st().createWorkspaceGroup('P2')!;
+    const p3 = st().createWorkspaceGroup('P3')!;
+    st().reorderWorkspaceGroup(2, 0);
+    expect(groupIds()).toEqual([p3, p1, p2]);
+    st().setWorkspaceGroupPinned(p2, true);
+    expect(groupIds()).toEqual([p2, p3, p1]);
+    // An unpinned project dropped above the pinned one stays below it.
+    st().reorderWorkspaceGroup(2, 0);
+    expect(groupIds()).toEqual([p2, p1, p3]);
+    // A drop beside a pinned project with pin=true pins it there.
+    st().reorderWorkspaceGroup(2, 0, true);
+    expect(groupIds()).toEqual([p3, p2, p1]);
+    expect(group(p3)?.pinned).toBe(true);
+  });
+
+  it('reordering projects never touches the workspace order or membership', () => {
+    const p1 = st().createWorkspaceGroup('P1', a.id)!;
+    st().createWorkspaceGroup('P2', b.id);
+    const order = st().workspaces.map((w) => w.id);
+    st().reorderWorkspaceGroup(1, 0);
+    expect(st().workspaces.map((w) => w.id)).toEqual(order);
+    expect(st().workspaces.find((w) => w.id === a.id)?.groupId).toBe(p1);
+  });
+
+  it('sets and clears the folder', () => {
+    const id = st().createWorkspaceGroup('Winch')!;
+    st().setWorkspaceGroupFolder(id, '  C:\\src\\winch ');
+    expect(group(id)?.folder).toBe('C:\\src\\winch');
+    st().setWorkspaceGroupFolder(id, '   ');
+    expect(group(id)).not.toHaveProperty('folder');
+  });
+
+  it('groups sessions: a workspace in no project is Unsorted (no groupId)', () => {
+    const p = st().createWorkspaceGroup('P', a.id)!;
+    expect(st().workspaces.find((w) => w.id === a.id)?.groupId).toBe(p);
+    expect(st().workspaces.find((w) => w.id === b.id)?.groupId).toBeUndefined();
+  });
+
+  it('round-trips project fields and the Unsorted fold through a saved session', () => {
+    const p1 = st().createWorkspaceGroup('P1', a.id)!;
+    const p2 = st().createWorkspaceGroup('P2', b.id)!;
+    st().setWorkspaceGroupPinned(p2, true);
+    st().setWorkspaceGroupColor(p1, 'indigo');
+    st().setWorkspaceGroupFolder(p2, '/home/me/src/p2');
+    st().setUnsortedCollapsed(true);
+    const saved = JSON.parse(JSON.stringify({
+      workspaces: st().workspaces,
+      activeWorkspaceId: a.id,
+      sidebarVisible: true,
+      workspaceGroups: st().workspaceGroups,
+      unsortedCollapsed: st().unsortedCollapsed,
+    })) as SessionData;
+
+    const restored = createTestStore([], '');
+    restored.getState().loadSession(saved);
+    expect(restored.getState().workspaceGroups).toEqual([
+      { id: p2, name: 'P2', color: 'red', pinned: true, folder: '/home/me/src/p2' },
+      { id: p1, name: 'P1', color: 'indigo' },
+    ]);
+    expect(restored.getState().unsortedCollapsed).toBe(true);
+  });
+
+  it('migrates a wmux session (groups without project fields, no Unsorted flag)', () => {
+    const restored = createTestStore([], '');
+    restored.getState().loadSession({
+      workspaces: [{ ...a, groupId: 'grp-old' }, b],
+      activeWorkspaceId: a.id,
+      sidebarVisible: true,
+      workspaceGroups: [{ id: 'grp-old', name: 'Client A', collapsed: true }],
+    } as SessionData);
+    const s = restored.getState();
+    expect(s.workspaceGroups).toEqual([{ id: 'grp-old', name: 'Client A', collapsed: true }]);
+    expect(s.workspaces.find((w) => w.id === a.id)?.groupId).toBe('grp-old');
+    expect(s.workspaces.find((w) => w.id === b.id)?.groupId).toBeUndefined();
+    expect(s.unsortedCollapsed).toBe(false);
   });
 });
