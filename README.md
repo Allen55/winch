@@ -16,6 +16,8 @@ wmux's own documentation covers these in depth: see the [upstream README](https:
 
 ## Roadmap
 
+The detailed plan, cut into slices with specs that any coding agent can pick up, is in [docs/winch/ROADMAP.md](docs/winch/ROADMAP.md). Agents start with [AGENTS.md](AGENTS.md).
+
 1. **Project tree.** A collapsible sidebar of projects, each with its own sessions, so 30 to 50 terminals stay readable.
 2. **Session organization.** Rename without interrupting the process, per-session and per-project colors, pinning, reordering and drag between projects.
 3. **Quick switching.** A Ctrl+K palette that searches sessions by name, project, branch or agent.

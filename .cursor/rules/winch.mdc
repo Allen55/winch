@@ -1,0 +1,18 @@
+---
+description: Winch repository rules for all coding work
+alwaysApply: true
+---
+
+Read `AGENTS.md` at the repository root before making any change; it holds
+the rules for every agent working on Winch. Work only from a slice spec in
+`docs/winch/slices/` that `docs/winch/ROADMAP.md` marks as ready.
+
+Key rules:
+
+- English-only repo artifacts.
+- `DESIGN.md` governs all UI.
+- No version bumps, no `CHANGELOG.md` edits (use `changelog.d/<pr>.md`), no
+  releases.
+- Keep the pane, session, WebGL and mirror caps.
+- No new dependencies without the owner's approval.
+- Extend existing wmux features instead of building parallel ones.
