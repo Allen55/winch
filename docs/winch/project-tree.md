@@ -1,6 +1,10 @@
 # Project tree sidebar (slice 1): plan
 
-Status: **draft, waiting for owner approval.** No code has been written.
+Status: **approved 2026-12-03, implemented on `project-tree-sidebar`.**
+
+Owner answers to the open questions: (1) the project color is the 8px dot,
+and a new project is **red** by default; (2) pinned sessions keep today's
+behavior (they lead the whole list); (3) branch `project-tree-sidebar`.
 
 ## What already exists
 

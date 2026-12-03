@@ -1686,9 +1686,28 @@ leaves the page.
   the settled-group header; its open rows sit one step in, on a
   `--border-soft` guide 9px from the list edge with the rows 4px past it, the
   same guide the nested fan-out tasks hang on, so a nested task inside a group
-  reads as a second step. Ungrouped rows keep the list's depth, so the last
-  grouped row and the first ungrouped one below never look alike. Bots-page
-  folders stay unindented.
+  reads as a second step. Bots-page folders stay unindented.
+- **Projects (Winch owner decision 2026-12-03, project tree slice 1):** a
+  group is shown as a **Project**. Once at least one project exists, the
+  rows in none are listed under an **Unsorted** header of the same shape (no
+  menu, color or drag), on the same guide, so every row sits under a header;
+  with no projects the list is drawn exactly as before. A project header
+  adds, in order after the chevron: the project's **color** as an 8px filled
+  dot before the name (the workspace color-tag set, red by default for a new
+  project; never a fill on the header or its rows), and after the name the
+  **strongest status** of all its sessions, drawn or not — the needs-you ring
+  with its count in `--attention-text`, else the error cross, else a neutral
+  running dot, else nothing — the pattern of Bots › Folders. The status is in
+  the header's accessible name; the folder is in its tooltip. The header menu
+  adds Pin to top / Unpin, Color (the color-tag swatches), Set / Change
+  folder…, Clear folder and New session here. Pinned projects lead the
+  projects; pinned workspace rows still lead the whole list (pinned wins).
+  **Dragging:** a project header drags to reorder projects (a drop beside a
+  pinned project pins it, beside an unpinned one unpins it); a session row
+  dropped on a project's header or rows is filed there, and on Unsorted taken
+  out; the header under a valid drag takes `--hover-fill` as the drop mark. A
+  drop that would change nothing, or that would file a pinned row, is not
+  offered. The menus stay the keyboard path.
 - **Rows:** a 500-weight title over a 13px meta line. The selected workspace
   is one 10px-radius `--selection` pill inset 8px from the edges; its agent
   rows are indented text with no inner box or guide line. Hover is
@@ -2680,6 +2699,7 @@ primitives plus `Settings/SettingsLayout.tsx` (`SettingsSection`,
 | 2026-11-29 | Owner-approved (#3273 item 1): the Sidebar's workspace groups indent their open rows one step on the `--border-soft` guide the nested fan-out tasks use, and the app-started task group's caption is shortened to "From the app" so `From the app · 1 task` fits inside a group at the default width. Bots-page folders stay unindented: only the Sidebar mixes grouped and ungrouped rows. Amends Bots › Folders and Sidebar › Groups | A group's last row and the ungrouped row right below it sat at the same depth, so nothing showed where the group ended |
 | 2026-11-30 | Owner-approved: theme mode Light \| Dark \| System with one light and one dark theme; System follows the OS appearance live (terminals included) and leaves the app appearance unforced so it can read it; saved sessions migrate to the fixed mode of their theme's polarity | A hand-picked theme ignored the OS's light and dark schedule; nobody's look may change on upgrade |
 | 2026-11-30 | The workspace profile dialog (sidebar row › Configure profile…) gains a **Shell** field, a native `Select` between Environment variables and Startup command, with the field's one muted hint line. Its first option is "Global default" (saves nothing); then each shell the app detects, by the name the global Default shell picker shows; after WSL, one "WSL (<distribution>)" entry per installed distribution (plain WSL follows Terminal › WSL distribution). A saved choice the app no longer detects stays selected as "<shell> (not found)", and new terminals fall back to the global default with one warning toast per workspace and choice in a run instead of failing to start; a choice the app cannot confirm (detection returned nothing) also starts the global default, without the toast. A folder inside WSL still opens in WSL, as it does over the global default. No new colour, badge or control style | The profile already set env, the startup command and the folder for new terminals; the shell was the missing one. It lives in the same profile, so it adds no new place a shell can be set from, and the not-found label keeps a removed shell visible instead of silently reverting it |
+| 2026-12-03 | Winch owner decision (project tree slice 1): sidebar groups are Projects with a color dot (red by default), pin, folder and drag-reorder; rows in no project sit under an Unsorted header once a project exists; a project header rolls up its sessions' strongest status. Amends Sidebar › Groups (ungrouped rows no longer keep the list depth while projects exist) | 30+ agent sessions in a flat list were unmanageable; the color dot is the computer-use-color shape and marks identity, never state |
 
 ### Desktop conversation view
 
