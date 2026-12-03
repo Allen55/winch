@@ -1252,6 +1252,9 @@ export const ko = {
   'palette.catSurface': '탭',
   'palette.catCommand': '커맨드',
   'palette.catRecent': '최근',
+  'palette.catProject': '프로젝트',
+  'palette.projectSessions': '세션 {count}개',
+  'palette.projectSessionsOne': '세션 1개',
 
   // Terminal
   'terminal.exited': '프로세스가 코드 {code}로 종료됨',

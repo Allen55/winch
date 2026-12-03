@@ -1530,6 +1530,9 @@ export const en = {
   'palette.catSurface': 'Tab',
   'palette.catCommand': 'Command',
   'palette.catRecent': 'Recent',
+  'palette.catProject': 'Project',
+  'palette.projectSessions': '{count} sessions',
+  'palette.projectSessionsOne': '1 session',
 
   // Terminal
   'terminal.exited': 'Process exited with code {code}',
