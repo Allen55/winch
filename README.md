@@ -1,44 +1,42 @@
 # Winch
 
-A project-centric terminal workspace for running dozens of AI coding agent sessions without losing track of them.
+Winch is a project-centric terminal workspace for people running many AI coding agents and shells across several codebases. It is a fork of [wmux](https://github.com/openwong2kim/wmux), built on Electron, React, xterm.js and a background terminal daemon.
 
-Winch is built for one problem: you have Claude Code, Codex, Gemini CLI and plain PowerShell sessions open across several projects, and the window list turns into a pile. Winch organizes your terminals around your projects instead of around your AI providers. You can name them, color them, group them, pin them and find them again, and they keep running when you close the window.
+> **Early project.** The project tree is merged into source on `main`. It has not yet been checked in a packaged Winch window, and there is no Winch release described here.
 
-> **Status: early.** Winch is a fork of [wmux](https://github.com/openwong2kim/wmux). Today it behaves like wmux with the Mochi avatars replaced. The organization features below are the roadmap, not shipped yet.
+## What works in source
 
-## What it inherits from wmux
+- Create collapsible Projects in the sidebar and keep workspace sessions under them. Sessions without a project appear under Unsorted once a project exists.
+- Rename projects, choose a project color, pin and reorder projects, and assign an optional folder. **New session here** starts a session in that folder and files it into the project.
+- Rename workspace sessions and move them between projects through the menu or by dragging a row onto a project or Unsorted. Project headers summarize session attention.
+- Persist project settings and membership across relaunch. Existing wmux workspace groups load as projects.
+- Use wmux's existing daemon-owned terminals, split panes, Fleet view, worktrees, MCP server and built-in browser.
 
-- Native Windows and macOS terminal multiplexer built on Electron, xterm.js and node-pty (ConPTY on Windows). No WSL required.
-- A background daemon that owns the terminals, so closing the window does not stop your agents.
-- Split panes, a Fleet view of every agent across every workspace, git worktree per task, MCP server, and a built-in browser.
+In the project tree, a “session” is a **workspace row**; individual panes are not assigned to projects. Pinned workspace rows still lead the entire sidebar. The remote workspace mirror still shows at most six panes (`MAX_MIRRORS = 6`); this is separate from local workspace and daemon limits.
 
-wmux's own documentation covers these in depth: see the [upstream README](https://github.com/openwong2kim/wmux#readme).
+## Planned
 
-## Roadmap
-
-1. **Project tree.** A collapsible sidebar of projects, each with its own sessions, so 30 to 50 terminals stay readable.
-2. **Session organization.** Rename without interrupting the process, per-session and per-project colors, pinning, reordering and drag between projects.
-3. **Quick switching.** A Ctrl+K palette that searches sessions by name, project, branch or agent.
-4. **Saved layouts.** Focus, multi-agent and overview arrangements you can restore.
-5. **GitHub panel.** Issues, pull requests and CI for the current project through the `gh` CLI.
-6. **Issue to agent.** Pick an issue, get an isolated worktree, and launch an agent with the issue as context.
+The next priority is quick switching across projects and sessions. Other ideas include automatic filing by project folder, project defaults, saved layouts, a GitHub issues/PR/CI panel, and issue-to-worktree-agent launch. These are proposals, not shipped features. See [ROADMAP.md](ROADMAP.md) for scope, order and acceptance criteria.
 
 ## Build from source
 
-Requires Node 18+ and npm 11+.
+Follow [CONTRIBUTING.md](CONTRIBUTING.md) for platform setup and native prerequisites. It currently calls for Node.js 22+, npm 11 and a Rust toolchain.
 
 ```bash
 git clone https://github.com/Allen55/winch.git
 cd winch
 npm install
-npm run start   # dev mode
-npm test        # run tests
+npm run start
 ```
+
+For a change, run the relevant focused tests and `npm run typecheck`. The repository also has `npm run test:parallel` and `npm run test:runtime`; the latter needs real OS and browser resources. The app's internal package and CLI identifiers still use `wmux` in places. Renaming those is separate work.
+
+## Contributing and agent handoff
+
+Read [AGENTS.md](AGENTS.md) for repository guidance and [docs/winch/project-tree.md](docs/winch/project-tree.md) for the first slice's data model and tradeoffs. Agent-specific entry points are [GEMINI.md](GEMINI.md) and [Cursor's project rule](.cursor/rules/winch.mdc). Use [ROADMAP.md](ROADMAP.md) to choose a bounded next slice.
 
 ## Credit and license
 
-Winch is a fork of [wmux](https://github.com/openwong2kim/wmux) by openwong2kim and keeps its history. Thank you to the wmux author and contributors.
+Winch retains the history of [wmux](https://github.com/openwong2kim/wmux) by openwong2kim and its contributors. The source is [MIT licensed](LICENSE); the original copyright notice remains. wmux's separately licensed Mochi characters were removed from Winch's current tree and replaced with original geometric avatars. See [ASSETS-LICENSE.md](ASSETS-LICENSE.md).
 
-The source code is [MIT](LICENSE). The original copyright notice is preserved, as the license requires. wmux's Mochi crew bot characters are not MIT-licensed and are not part of Winch: they were removed and replaced with original avatars. See [ASSETS-LICENSE.md](ASSETS-LICENSE.md).
-
-Winch runs the agent CLIs you install and sign in to yourself. You are responsible for complying with your AI provider's Terms of Service.
+Winch runs agent CLIs that you install and sign in to yourself. You are responsible for following your providers' terms.
