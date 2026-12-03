@@ -1145,6 +1145,9 @@ export interface SessionData {
    *  (shared/workspaceGroups.ts); a workspace's `groupId` naming no group here
    *  is dropped. */
   workspaceGroups?: WorkspaceGroup[];
+  /** Winch: the sidebar's "Unsorted" header (rows in no project) is folded.
+   *  Absent = open. */
+  unsortedCollapsed?: boolean;
   /** #1481 — expanded sidebar width in px. Clamped on load. */
   sidebarWidth?: number;
   /** The file tree column, opposite the sidebar: shown, and its width in px (clamped on load). */

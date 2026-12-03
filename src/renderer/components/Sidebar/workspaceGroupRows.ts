@@ -14,6 +14,7 @@
 //     caller decides whether an empty group is drawn.
 
 import type { WorkspaceGroup } from '../../../shared/workspaceGroups';
+import type { FleetAttentionClass } from '../../stores/selectors/fleet';
 
 export interface WorkspaceGroupRows<T> {
   /** Pinned rows outside any group: they lead the list, above the groups. */
@@ -75,4 +76,61 @@ export function workspaceDropMovesRow(fromPart: string, toPart: string): boolean
   if (fromPart === toPart) return true;
   if (toPart === 'pinned') return true;
   return fromPart === 'pinned' && toPart === 'rest';
+}
+
+// ─── Winch project tree (slice 1) ───────────────────────────────────────────
+
+/**
+ * A project header's status: the strongest mark among its sessions, the
+ * pattern of DESIGN.md › Bots › Folders. Needs you (with how many) beats an
+ * error, which beats running; anything else draws nothing. Shown open or
+ * folded, so a folded project still says when something in it needs you.
+ */
+export function projectStatusRollup(classes: readonly FleetAttentionClass[]): {
+  status: 'awaiting_input' | 'error' | 'running' | 'idle';
+  needsYou: number;
+} {
+  let needsYou = 0;
+  let error = false;
+  let running = false;
+  for (const cls of classes) {
+    if (cls === 'needsYou') needsYou += 1;
+    else if (cls === 'error') error = true;
+    else if (cls === 'running') running = true;
+  }
+  const status = needsYou > 0 ? 'awaiting_input' : error ? 'error' : running ? 'running' : 'idle';
+  return { status, needsYou };
+}
+
+/**
+ * Dropping the dragged project header on another project's header: the move
+ * to make, or null when it would change nothing. The dragged project takes
+ * the target's place and its pin state, so dropping beside a pinned project
+ * pins and beside an unpinned one unpins (the pinned-row drag rule).
+ */
+export function projectDropMove(
+  groups: readonly WorkspaceGroup[],
+  draggedId: string,
+  targetId: string,
+): { from: number; to: number; pin: boolean } | null {
+  if (draggedId === targetId) return null;
+  const from = groups.findIndex((g) => g.id === draggedId);
+  const to = groups.findIndex((g) => g.id === targetId);
+  if (from < 0 || to < 0) return null;
+  return { from, to, pin: groups[to].pinned === true };
+}
+
+/**
+ * Whether dropping a session row on a project (or on Unsorted: `targetId`
+ * undefined) would file it somewhere new. A row already there is not offered
+ * the drop, and a pinned row is never filed by a drop (pinned wins: it would
+ * vanish from the pinned rows into a project it is not drawn in).
+ */
+export function sessionDropFiles(
+  currentGroupId: string | undefined,
+  targetId: string | undefined,
+  pinned: boolean,
+): boolean {
+  if (pinned) return false;
+  return currentGroupId !== targetId;
 }

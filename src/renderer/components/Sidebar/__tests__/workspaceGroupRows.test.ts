@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { partitionWorkspaceGroups, workspaceDropMovesRow, workspaceListPart } from '../workspaceGroupRows';
+import { partitionWorkspaceGroups, projectDropMove, projectStatusRollup, sessionDropFiles, workspaceDropMovesRow, workspaceListPart } from '../workspaceGroupRows';
 import { ORPHAN_GROUP_KEY } from '../sidebarTree';
 import type { WorkspaceGroup } from '../../../../shared/workspaceGroups';
 
@@ -75,5 +75,47 @@ describe('workspaceDropMovesRow', () => {
     expect(workspaceDropMovesRow('group:g1', 'rest')).toBe(false);
     expect(workspaceDropMovesRow('rest', 'group:g1')).toBe(false);
     expect(workspaceDropMovesRow('pinned', 'group:g1')).toBe(false);
+  });
+});
+
+// Winch project tree (slice 1): the header roll-up and the drop rules.
+describe('projectStatusRollup', () => {
+  it('needs you (with the count) beats an error, which beats running', () => {
+    expect(projectStatusRollup(['running', 'needsYou', 'error', 'needsYou'])).toEqual({ status: 'awaiting_input', needsYou: 2 });
+    expect(projectStatusRollup(['running', 'error', 'idle'])).toEqual({ status: 'error', needsYou: 0 });
+    expect(projectStatusRollup(['idle', 'running', 'finished'])).toEqual({ status: 'running', needsYou: 0 });
+  });
+
+  it('draws nothing for idle, finished, unconfirmed or an empty project', () => {
+    expect(projectStatusRollup(['idle', 'finished', 'unconfirmed'])).toEqual({ status: 'idle', needsYou: 0 });
+    expect(projectStatusRollup([])).toEqual({ status: 'idle', needsYou: 0 });
+  });
+});
+
+describe('projectDropMove', () => {
+  const groups = [
+    { id: 'p1', name: 'P1', pinned: true },
+    { id: 'a', name: 'A' },
+    { id: 'b', name: 'B' },
+  ];
+  it('takes the target place and its pin state', () => {
+    expect(projectDropMove(groups, 'b', 'a')).toEqual({ from: 2, to: 1, pin: false });
+    expect(projectDropMove(groups, 'b', 'p1')).toEqual({ from: 2, to: 0, pin: true });
+    expect(projectDropMove(groups, 'p1', 'b')).toEqual({ from: 0, to: 2, pin: false });
+  });
+  it('is null on itself or an unknown id', () => {
+    expect(projectDropMove(groups, 'a', 'a')).toBeNull();
+    expect(projectDropMove(groups, 'zz', 'a')).toBeNull();
+  });
+});
+
+describe('sessionDropFiles', () => {
+  it('files a row somewhere new, never a pinned row, never where it already is', () => {
+    expect(sessionDropFiles(undefined, 'g1', false)).toBe(true);
+    expect(sessionDropFiles('g1', undefined, false)).toBe(true);
+    expect(sessionDropFiles('g1', 'g2', false)).toBe(true);
+    expect(sessionDropFiles('g1', 'g1', false)).toBe(false);
+    expect(sessionDropFiles(undefined, undefined, false)).toBe(false);
+    expect(sessionDropFiles(undefined, 'g1', true)).toBe(false);
   });
 });

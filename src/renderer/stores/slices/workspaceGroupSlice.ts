@@ -5,12 +5,26 @@
 // PERSISTED: `workspaceGroups` is saved with the session (AppLayout
 // buildSessionData) and normalized on load (workspaceSlice loadSession); a
 // workspace's membership is its own `groupId`, saved with the workspace.
+//
+// Winch: the user sees each group as a Project (color, pin, folder; see
+// shared/workspaceGroups.ts). Rows in no project are listed under "Unsorted"
+// once a project exists; `unsortedCollapsed` is that header's fold state,
+// persisted with the session like a group's own `collapsed`.
 
 import type { StateCreator } from 'zustand';
 import type { StoreState } from '../index';
 import { generateId, type Workspace } from '../../../shared/types';
 import { isShadowWorkspaceId } from '../../../shared/pcRail';
-import { normalizeWorkspaceGroupName, WORKSPACE_GROUPS_MAX, type WorkspaceGroup } from '../../../shared/workspaceGroups';
+import {
+  moveWorkspaceGroup,
+  normalizeProjectFolder,
+  normalizeWorkspaceGroupName,
+  pinnedGroupsFirst,
+  PROJECT_DEFAULT_COLOR,
+  WORKSPACE_GROUPS_MAX,
+  type WorkspaceGroup,
+} from '../../../shared/workspaceGroups';
+import { normalizeWorkspaceColor, type WorkspaceColorId } from '../../../shared/workspaceColors';
 
 export interface WorkspaceGroupSlice {
   /** The user's groups, in the order the sidebar shows them. */
@@ -31,6 +45,20 @@ export interface WorkspaceGroupSlice {
   /** File the workspace under `groupId`, or (undefined) back at the top level. */
   moveWorkspaceToGroup: (workspaceId: string, groupId: string | undefined) => void;
   setWorkspaceGroupRenaming: (groupId: string | null) => void;
+  /** PERSISTED: the "Unsorted" header is folded. */
+  unsortedCollapsed: boolean;
+  setUnsortedCollapsed: (collapsed: boolean) => void;
+  /** Set the project's color; undefined (or an unknown id) clears it. */
+  setWorkspaceGroupColor: (groupId: string, color: WorkspaceColorId | undefined) => void;
+  /** Pin goes to the end of the pinned projects; unpin to the top of the rest. */
+  setWorkspaceGroupPinned: (groupId: string, pinned: boolean) => void;
+  /**
+   * Drag-reorder: move the project at `fromIndex` to `toIndex` (indices into
+   * `workspaceGroups`). `pin` set = the drop also pins or unpins it.
+   */
+  reorderWorkspaceGroup: (fromIndex: number, toIndex: number, pin?: boolean) => void;
+  /** Set the project's folder; undefined or an unusable path clears it. */
+  setWorkspaceGroupFolder: (groupId: string, folder: string | undefined) => void;
 }
 
 /** A row that can be filed: a local workspace (a shadow is another computer's). */
@@ -47,13 +75,14 @@ export const createWorkspaceGroupSlice: StateCreator<
 > = (set, get) => ({
   workspaceGroups: [],
   workspaceGroupRenamingId: null,
+  unsortedCollapsed: false,
 
   createWorkspaceGroup: (name, workspaceId) => {
     const label = normalizeWorkspaceGroupName(name);
     if (!label || get().workspaceGroups.length >= WORKSPACE_GROUPS_MAX) return null;
     const id = generateId('grp');
     set((state: StoreState) => {
-      state.workspaceGroups.push({ id, name: label });
+      state.workspaceGroups.push({ id, name: label, color: PROJECT_DEFAULT_COLOR });
       if (workspaceId) {
         const ws = fileable(state, workspaceId);
         if (ws) ws.groupId = id;
@@ -100,5 +129,43 @@ export const createWorkspaceGroupSlice: StateCreator<
 
   setWorkspaceGroupRenaming: (groupId) => set((state: StoreState) => {
     state.workspaceGroupRenamingId = groupId;
+  }),
+
+  setUnsortedCollapsed: (collapsed) => set((state: StoreState) => {
+    state.unsortedCollapsed = collapsed;
+  }),
+
+  setWorkspaceGroupColor: (groupId, color) => set((state: StoreState) => {
+    const group = state.workspaceGroups.find((g) => g.id === groupId);
+    if (!group) return;
+    const tag = normalizeWorkspaceColor(color);
+    if (tag) group.color = tag;
+    else delete group.color;
+  }),
+
+  setWorkspaceGroupPinned: (groupId, pinned) => set((state: StoreState) => {
+    const group = state.workspaceGroups.find((g) => g.id === groupId);
+    if (!group || (group.pinned === true) === pinned) return;
+    // Taken out and put back at the boundary: the end of the pinned projects
+    // when pinning, the top of the rest when unpinning.
+    const others = state.workspaceGroups.filter((g) => g.id !== groupId);
+    const boundary = others.filter((g) => g.pinned === true).length;
+    if (pinned) group.pinned = true;
+    else delete group.pinned;
+    others.splice(boundary, 0, group);
+    state.workspaceGroups = pinnedGroupsFirst(others);
+  }),
+
+  reorderWorkspaceGroup: (fromIndex, toIndex, pin) => set((state: StoreState) => {
+    const next = moveWorkspaceGroup(state.workspaceGroups, fromIndex, toIndex, pin);
+    if (next) state.workspaceGroups = next;
+  }),
+
+  setWorkspaceGroupFolder: (groupId, folder) => set((state: StoreState) => {
+    const group = state.workspaceGroups.find((g) => g.id === groupId);
+    if (!group) return;
+    const path = normalizeProjectFolder(folder);
+    if (path) group.folder = path;
+    else delete group.folder;
   }),
 });

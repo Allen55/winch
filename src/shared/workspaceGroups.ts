@@ -10,6 +10,13 @@
 // order they are shown. session.json is user-editable and may come from a
 // newer build, so everything read from it passes through the normalizers
 // below, which drop what they cannot use instead of failing the load.
+//
+// Winch: a group is shown to the user as a "Project". A project adds an
+// optional color (from the workspace color set), a pin that keeps it above
+// the unpinned projects, and an optional folder. Pinned projects are always a
+// prefix of the list; normalizeWorkspaceGroups re-establishes that on load.
+
+import { normalizeWorkspaceColor, type WorkspaceColorId } from './workspaceColors';
 
 export interface WorkspaceGroup {
   id: string;
@@ -17,7 +24,18 @@ export interface WorkspaceGroup {
   name: string;
   /** Folded in the sidebar. Absent = expanded. */
   collapsed?: boolean;
+  /** Project color (a workspace color id). Absent = none. */
+  color?: WorkspaceColorId;
+  /** Pinned above the unpinned projects. Absent = not pinned. */
+  pinned?: boolean;
+  /** The project's folder, an absolute path as the user picked it. */
+  folder?: string;
 }
+
+/** The color a new project starts with (owner decision, Winch slice 1). */
+export const PROJECT_DEFAULT_COLOR: WorkspaceColorId = 'red';
+/** Longer than any real path; a hand-edited giant value is dropped. */
+export const PROJECT_FOLDER_MAX = 1024;
 
 export const WORKSPACE_GROUP_NAME_MAX = 64;
 /** Ids are generated (`generateId('grp')`); anything longer is not ours. */
@@ -41,9 +59,52 @@ function isGroupId(raw: unknown): raw is string {
   return typeof raw === 'string' && raw.length > 0 && raw.length <= WORKSPACE_GROUP_ID_MAX;
 }
 
+/** The folder as stored, or undefined when it is not a usable path string. */
+export function normalizeProjectFolder(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const folder = raw.trim();
+  if (folder.length === 0 || folder.length > PROJECT_FOLDER_MAX || /[\r\n]/.test(folder) || folder.includes('\0')) return undefined;
+  return folder;
+}
+
+/** Pinned groups first, each part in its own order (stable). */
+export function pinnedGroupsFirst<T extends { pinned?: boolean }>(groups: readonly T[]): T[] {
+  return [...groups.filter((g) => g.pinned === true), ...groups.filter((g) => g.pinned !== true)];
+}
+
+/**
+ * Move the group at `fromIndex` to `toIndex` (indices into `groups`). With
+ * `pin` set the moved group takes that pin state; otherwise it keeps its own.
+ * The pinned prefix is restored afterwards, so a drop past the boundary lands
+ * at the boundary. Returns null when nothing would change or an index is out
+ * of range.
+ */
+export function moveWorkspaceGroup<T extends WorkspaceGroup>(
+  groups: readonly T[],
+  fromIndex: number,
+  toIndex: number,
+  pin?: boolean,
+): T[] | null {
+  if (fromIndex < 0 || fromIndex >= groups.length || toIndex < 0 || toIndex >= groups.length) return null;
+  const moved = groups[fromIndex];
+  const wasPinned = moved.pinned === true;
+  const nextPinned = pin === undefined ? wasPinned : pin;
+  if (fromIndex === toIndex && nextPinned === wasPinned) return null;
+  const next = [...groups];
+  next.splice(fromIndex, 1);
+  const updated = { ...moved } as T;
+  if (nextPinned) updated.pinned = true;
+  else delete updated.pinned;
+  next.splice(toIndex, 0, updated);
+  const out = pinnedGroupsFirst(next);
+  const same = out.every((g, i) => g.id === groups[i].id && (g.pinned === true) === (groups[i].pinned === true));
+  return same ? null : out;
+}
+
 /**
  * The groups as loaded: well-formed entries only, each id once (first wins),
- * order kept. `collapsed` is kept only when it is exactly `true`.
+ * order kept, then pinned ones moved first. `collapsed` and `pinned` are kept
+ * only when exactly `true`; an unknown color or unusable folder is dropped.
  */
 export function normalizeWorkspaceGroups(raw: unknown): WorkspaceGroup[] {
   if (!Array.isArray(raw)) return [];
@@ -52,14 +113,23 @@ export function normalizeWorkspaceGroups(raw: unknown): WorkspaceGroup[] {
   for (const entry of raw) {
     if (out.length >= WORKSPACE_GROUPS_MAX) break;
     if (!entry || typeof entry !== 'object') continue;
-    const { id, name, collapsed } = entry as Record<string, unknown>;
+    const { id, name, collapsed, color, pinned, folder } = entry as Record<string, unknown>;
     if (!isGroupId(id) || seen.has(id)) continue;
     const label = normalizeWorkspaceGroupName(name);
     if (!label) continue;
     seen.add(id);
-    out.push({ id, name: label, ...(collapsed === true ? { collapsed: true } : {}) });
+    const tag = normalizeWorkspaceColor(color);
+    const path = normalizeProjectFolder(folder);
+    out.push({
+      id,
+      name: label,
+      ...(collapsed === true ? { collapsed: true } : {}),
+      ...(tag ? { color: tag } : {}),
+      ...(pinned === true ? { pinned: true } : {}),
+      ...(path ? { folder: path } : {}),
+    });
   }
-  return out;
+  return pinnedGroupsFirst(out);
 }
 
 /** The workspace's group id if that group exists, else undefined. */
