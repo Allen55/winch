@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // Bots look like members: BotAvatar draws the owner's picture or the bot's
-// Mochi character — the one of its identity colour slot, moving (idle, or
+// mark: the one of its identity colour slot, moving (idle, or
 // hopping while it works); Settings › Factory's Add bot takes
 // a name and a picture (a preview from main), the profile editor changes or
 // removes the picture on Save, and the bot list and chips show the avatar.
@@ -14,7 +14,7 @@ import { useStore } from '../../../stores';
 import { BOT_NAME_MAX, DEFAULT_BOT_BUDGETS, type BotProfile } from '../../../../shared/bot';
 import type { FactoryBotAvatarPickResult, FactoryBotCreateRequest } from '../../../../shared/botCreate';
 import BotAvatar, { BOT_IDENTITY_HUES, botCharacter, botIdentityColor, botInitials, IDENTITY_SPREAD, identityHueIndexes, noteBotIdentities } from '../BotAvatar';
-import { MOCHI_CHARACTERS } from '../mochiCharacters';
+import { BOT_MARKS } from '../botMarks';
 import { BotChips } from '../BotChips';
 import { RoomCard } from '../RoomCard';
 import type { RoomCard as RoomCardData } from '../../../../shared/room';
@@ -148,22 +148,22 @@ describe('bot identity', () => {
       { id: 'bot-kept-c', createdAt: 3, workspaceId: 'ws-kept', hue: IDENTITY_SPREAD[2] },
     ];
     noteBotIdentities(kept, true);
-    expect(botCharacter('bot-kept-b')).toBe(MOCHI_CHARACTERS[IDENTITY_SPREAD[1]]);
-    expect(botCharacter('bot-kept-c')).toBe(MOCHI_CHARACTERS[IDENTITY_SPREAD[2]]);
+    expect(botCharacter('bot-kept-b')).toBe(BOT_MARKS[IDENTITY_SPREAD[1]]);
+    expect(botCharacter('bot-kept-c')).toBe(BOT_MARKS[IDENTITY_SPREAD[2]]);
     const legacy = { id: 'bot-kept-old', createdAt: 9, workspaceId: 'ws-kept' };
     noteBotIdentities([...kept, legacy], true);
-    expect(botCharacter(legacy.id)).toBe(MOCHI_CHARACTERS[IDENTITY_SPREAD[0]]);
+    expect(botCharacter(legacy.id)).toBe(BOT_MARKS[IDENTITY_SPREAD[0]]);
   });
 
   it('a bot\'s character is the one of its colour slot: each character wears its own designed colour', () => {
-    expect(MOCHI_CHARACTERS.map((c) => c.body)).toEqual([...BOT_IDENTITY_HUES]);
-    expect(new Set(MOCHI_CHARACTERS.map((c) => c.name)).size).toBe(BOT_IDENTITY_HUES.length);
+    expect(BOT_MARKS.map((c) => c.body)).toEqual([...BOT_IDENTITY_HUES]);
+    expect(new Set(BOT_MARKS.map((c) => c.name)).size).toBe(BOT_IDENTITY_HUES.length);
     // A room's bots never share a character while there are eight or fewer.
     const room = Array.from({ length: 8 }, (_, i) => ({ id: `bot-char-${i}`, createdAt: i, workspaceId: 'ws-char' }));
     noteBotIdentities(room);
     const at = identityHueIndexes(room);
     for (const b of room) {
-      expect(botCharacter(b.id)).toBe(MOCHI_CHARACTERS[at.get(b.id)!]);
+      expect(botCharacter(b.id)).toBe(BOT_MARKS[at.get(b.id)!]);
       expect(botIdentityColor(b.id)).toContain(botCharacter(b.id).body);
     }
     expect(new Set(room.map((b) => botCharacter(b.id).name)).size).toBe(8);
@@ -205,11 +205,11 @@ describe('BotAvatar', () => {
     }
   });
 
-  it('working hops: the prop toggles the class; small avatars are marked to only blink', async () => {
+  it('working hops: the prop toggles the class; small avatars are marked to hold still', async () => {
     const bot = { id: 'bot-00000005', name: 'Ada', role: 'lead' as const };
     await render(createElement(BotAvatar, { bot, size: 32 }));
     const el = () => container.querySelector<HTMLElement>('[data-bot-avatar]')!;
-    expect(el().classList.contains('wmux-mochi')).toBe(true);
+    expect(el().classList.contains('winch-mark')).toBe(true);
     expect(el().classList.contains('is-working')).toBe(false);
     expect(el().hasAttribute('data-avatar-small')).toBe(false);
     await render(createElement(BotAvatar, { bot, size: 32, working: true }));
@@ -243,31 +243,31 @@ describe('BotAvatar', () => {
   });
 
   it('the motion stylesheet stops everything under reduced motion and pauses offscreen avatars', () => {
-    const css = readFileSync(join(__dirname, '..', 'botAvatar.css'), 'utf8');
+    const css = readFileSync(join(__dirname, '..', 'botMark.css'), 'utf8');
     const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
     expect(reduced.length).toBeLessThan(css.length);
-    for (const cls of ['.wmux-mochi-body', '.wmux-mochi-eye', '.wmux-mochi-sig']) expect(reduced).toContain(cls);
+    for (const cls of ['.winch-mark-body', '.winch-mark-sig']) expect(reduced).toContain(cls);
     expect(reduced).toContain('animation: none !important');
     expect(css).toMatch(/\[data-avatar-offscreen\][^{]*\{\s*animation-play-state: paused/);
     // A hidden window stops (not pauses) every animated part: Blink keeps a removed
     // element's animations, and its detached tree, until the next drawn frame.
-    for (const cls of ['.wmux-mochi-body', '.wmux-mochi-eye', '.wmux-mochi-sig']) expect(css).toContain(`:root[data-document-hidden] .wmux-mochi ${cls}`);
-    expect(css).toMatch(/:root\[data-document-hidden\] \.wmux-mochi \.wmux-mochi-sig\s*\{\s*animation: none !important/);
-    // Every character's animated parts carry the shared role classes the rules key on.
-    for (let i = 1; i <= 8; i++) expect(css).toContain(`.wmux-mochi.is-working .wmux-mo${i}-root`);
+    for (const cls of ['.winch-mark-body', '.winch-mark-sig']) expect(css).toContain(`:root[data-document-hidden] .winch-mark ${cls}`);
+    expect(css).toMatch(/:root\[data-document-hidden\] \.winch-mark \.winch-mark-sig\s*\{\s*animation: none !important/);
+    // The working state drives both animated parts the rules key on.
+    for (const cls of ['.winch-mark-body', '.winch-mark-sig']) expect(css).toContain(`.winch-mark.is-working ${cls}`);
     // Every animation the rules name has its keyframes (a missing one leaves a character still).
     const defined = new Set([...css.matchAll(/@keyframes ([\w-]+)/g)].map((m) => m[1]));
     const used = [...css.matchAll(/animation:\s*([\w-]+)/g)].map((m) => m[1]).filter((n) => n !== 'none');
-    expect(used.length).toBeGreaterThan(16);
+    expect(used.length).toBeGreaterThan(2);
     expect(used.filter((n) => !defined.has(n))).toEqual([]);
   });
 
-  it('the add form\'s placeholder is a neutral, still mochi', async () => {
+  it('the add form\'s placeholder is a neutral, still mark', async () => {
     await render(createElement(BotAvatar, { bot: { id: 'bot-00000009', name: 'Ada', role: 'lead' }, size: 32, placeholder: true }));
     const el = container.querySelector<HTMLElement>('[data-bot-avatar]')!;
     expect(el.dataset.botAvatar).toBe('placeholder');
     expect(el.hasAttribute('data-avatar-character')).toBe(false);
-    expect(el.classList.contains('wmux-mochi')).toBe(false);
+    expect(el.classList.contains('winch-mark')).toBe(false);
     expect(el.querySelector('[id], [class]')).toBeNull();
     expect(el.querySelector('g')?.getAttribute('style')).toContain('var(--text-muted)');
   });
@@ -338,7 +338,7 @@ describe('Add bot: name and picture', () => {
     const submit = container.querySelector<HTMLButtonElement>('[data-testid="factory-add-bot-submit"]')!;
     await act(async () => typeInto(container.querySelector<HTMLInputElement>('[data-testid="factory-add-bot-name"]')!, 'Dev'));
     expect(submit.disabled).toBe(false);
-    await act(async () => typeInto(container.querySelector<HTMLInputElement>('[data-testid="factory-add-bot-name"]')!, 'a\u0007b'));
+    await act(async () => typeInto(container.querySelector<HTMLInputElement>('[data-testid="factory-add-bot-name"]')!, 'a' + String.fromCharCode(7) + 'b'));
     expect(submit.disabled).toBe(true);
     expect(avatarPickError({ ok: false, code: 'unreadable' }, t)).toBe('settings.factory.pictureUnreadable');
     expect(avatarPickError({ ok: false, code: 'cancelled' }, t)).toBeNull();
