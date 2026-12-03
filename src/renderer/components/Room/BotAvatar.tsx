@@ -1,21 +1,19 @@
-// ─── A bot's avatar ──────────────────────────────────────────────────────────
+// ─── A bot's avatar ────────────────────────────────────────────────────────────────────────
 //
 // The owner's picture for the bot (BotProfile.avatar, a small square PNG main
-// wrote), or, without one, the bot's Mochi character (owner decision
-// 2026-10-16): the character of its identity colour slot, so a bot keeps its
-// character everywhere and a room's bots never share one while the eight
-// last (DESIGN.md, Bots page: Avatars). It breathes, blinks and twitches at
-// rest and hops while its bot works (`working`); botAvatar.css holds the
-// motion. Identity colours are never state colours, so a character can never
-// read as a status. `botInitials` stays for the places that write a name's
-// letters.
+// wrote), or, without one, the bot's mark: the geometric mark of its identity
+// colour slot, so a bot keeps its mark everywhere and a room's bots never
+// share one while the eight last. It breathes and pulses at rest and hops
+// while its bot works (`working`); botMark.css holds the motion. Identity
+// colours are never state colours, so a mark can never read as a status.
+// `botInitials` stays for the places that write a name's letters.
 //
 // Decorative by default (the name is always written beside it); pass `alt`
 // where the avatar stands alone.
 import { useEffect, useId, useRef } from 'react';
 import { IDENTITY_SPREAD, identityHueIndexes, isIdentitySlot, type BotProfile, type IdentityBot as SharedIdentityBot } from '../../../shared/bot';
-import { MOCHI_CHARACTERS, type MochiCharacter } from './mochiCharacters';
-import './botAvatar.css';
+import { BOT_MARKS, type BotMark } from './botMarks';
+import './botMark.css';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -39,11 +37,10 @@ export function botInitials(name: string, fallback: string): string {
 
 /**
  * Bot identity colours (owner decision 2026-10-14: each bot is told apart by
- * its own colour, as in the reference messenger; since 2026-10-16 each colour
- * is a Mochi character's body, MOCHI_CHARACTERS in the same order). An identity
- * colour is never a state colour: no red, orange, yellow or green — the
- * error, needs-you, caution and done meanings keep those. Each hue is mixed
- * toward the look's `--text-main`, so it darkens on a light look and lightens
+ * its own colour, as in the reference messenger; each colour is one mark's
+ * body, BOT_MARKS in the same order). An identity colour is never a state
+ * colour: no red, orange, yellow or green — the error, needs-you, caution
+ * and done meanings keep those. Each hue is mixed toward the look's `--text-main`, so it darkens on a light look and lightens
  * on a dark one and reads on `--bg-base` as a name.
  */
 export const BOT_IDENTITY_HUES = ['#3d6ff5', '#5b5bd6', '#7c4ddb', '#9d3fd1', '#c0359f', '#0b8fb0', '#2a8fd8', '#5a6b8c'] as const;
@@ -106,14 +103,14 @@ export function botIdentityColor(botId: string): string {
   return `color-mix(in oklab, ${hue} 72%, var(--text-main))`;
 }
 
-/** A bot's character: the one of its identity colour slot (the same bot,
- *  the same character and colour). */
-export function botCharacter(botId: string): MochiCharacter {
-  return MOCHI_CHARACTERS[hueIndex(botId)];
+/** A bot's mark: the one of its identity colour slot (the same bot, the same
+ *  mark and colour). */
+export function botCharacter(botId: string): BotMark {
+  return BOT_MARKS[hueIndex(botId)];
 }
 
-/** At this edge and under, a character only blinks: pill stacks and tiny
- *  marks stay still. */
+/** At this edge and under, a mark holds still: pill stacks and tiny marks
+ *  stay quiet. */
 export const SMALL_AVATAR_PX = 24;
 
 // One observer for every animated avatar: an avatar off screen (or in a
@@ -128,21 +125,13 @@ function offscreenObserver(): IntersectionObserver | null {
   return observer;
 }
 
-/** The neutral mark of a bot not made yet: a grey mochi, still. */
-function PlaceholderMochi() {
+/** The neutral mark of a bot not made yet: a grey disc, still. */
+function PlaceholderMark() {
   return (
-    <>
-      <g style={{ fill: 'var(--text-muted)' }}>
-        <ellipse cx="8.4" cy="21.5" rx="3" ry="1.65" />
-        <ellipse cx="15.6" cy="21.5" rx="3" ry="1.65" />
-        <circle cx="12" cy="13.4" r="8.4" />
-      </g>
-      <g style={{ fill: 'var(--bg-base)' }}>
-        <ellipse cx="9.1" cy="12.6" rx="1.5" ry="1.8" />
-        <ellipse cx="14.9" cy="12.6" rx="1.5" ry="1.8" />
-        <path d="M9.7 15.55C10.55 17.4 13.45 17.4 14.3 15.55C13.2 16.5 10.8 16.5 9.7 15.55Z" />
-      </g>
-    </>
+    <g style={{ fill: 'var(--text-muted)' }}>
+      <circle cx="12" cy="12" r="9.4" />
+      <circle cx="12" cy="12" r="2.1" style={{ fill: 'var(--bg-base)' }} />
+    </g>
   );
 }
 
@@ -155,17 +144,17 @@ export interface BotAvatarProps {
   alt?: string;
   /** Kept for callers that pass a translator; the mark has no words. */
   t?: T;
-  /** A bot not made yet (the add form): a neutral grey mochi, no identity
+  /** A bot not made yet (the add form): a neutral grey mark, no identity
    *  and no motion. */
   placeholder?: boolean;
-  /** The bot is running now: its character hops (not at SMALL_AVATAR_PX and
+  /** The bot is running now: its mark hops (not at SMALL_AVATAR_PX and
    *  under). Pass it only where it reads as "busy now". */
   working?: boolean;
 }
 
 export default function BotAvatar({ bot, size, className, alt, placeholder = false, working = false }: BotAvatarProps): React.ReactElement {
   const ref = useRef<HTMLSpanElement>(null);
-  // This instance's own gradient id: the same character can be on the page
+  // This instance's own gradient id: the same mark can be on the page
   // many times, some in hidden panels, so ids are never shared.
   const gid = `bot-avatar-${useId().replace(/[^\w-]/g, '')}`;
   const picture = typeof bot.avatar === 'string' && bot.avatar.startsWith(AVATAR_PREFIX) ? bot.avatar : null;
@@ -193,11 +182,11 @@ export default function BotAvatar({ bot, size, className, alt, placeholder = fal
   if (placeholder) {
     return (
       <span {...a11y} data-bot-avatar="placeholder" className={`inline-flex shrink-0 ${className ?? ''}`} style={{ width: size, height: size }}>
-        <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><PlaceholderMochi /></svg>
+        <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><PlaceholderMark /></svg>
       </span>
     );
   }
-  // No picture: the bot's own character, moving.
+  // No picture: the bot's own mark, moving.
   const character = botCharacter(bot.id);
   const { Art } = character;
   return (
@@ -207,8 +196,8 @@ export default function BotAvatar({ bot, size, className, alt, placeholder = fal
       data-bot-avatar="face"
       data-avatar-character={character.name}
       data-avatar-small={size <= SMALL_AVATAR_PX ? '' : undefined}
-      className={`wmux-mochi inline-flex shrink-0${working ? ' is-working' : ''} ${className ?? ''}`}
-      style={{ width: size, height: size }}
+      className={`winch-mark inline-flex shrink-0${working ? ' is-working' : ''} ${className ?? ''}`}
+      style={{ width: size, height: size, '--winch-delay': `${(hueIndex(bot.id) * 0.47).toFixed(2)}s` } as React.CSSProperties}
     >
       <svg width={size} height={size} viewBox="0 0 24 24" overflow="visible" aria-hidden="true"><Art gid={gid} /></svg>
     </span>
