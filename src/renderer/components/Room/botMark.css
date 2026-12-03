@@ -1,0 +1,52 @@
+/* ─── Bot mark motion ────────────────────────────────────────────────────────
+ *
+ * MIT-licensed with the rest of this repository. A bot's mark breathes slowly
+ * at rest; its core pulses now and then; a working bot (`is-working`) hops and
+ * pulses quicker. Transform and opacity only. Small marks (`data-avatar-small`,
+ * 24px and under) hold still; offscreen ones (`data-avatar-offscreen`) are
+ * paused; reduced motion or a hidden window stops everything. Rule order
+ * matters: idle, working, small, then reduced motion. Art and classes:
+ * botMarks.tsx. Each avatar sets `--winch-delay` so a row of marks never
+ * moves in lockstep. */
+
+@keyframes winch-mark-bob{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(.3px) scale(1.03,.97)}}
+@keyframes winch-mark-work{0%,100%{transform:translateY(0) scale(1,1)}30%{transform:translateY(-1.3px) scale(.98,1.05)}58%{transform:translateY(.18px) scale(1.04,.96)}}
+@keyframes winch-mark-pulse{0%,60%,100%{transform:scale(1);opacity:.88}78%{transform:scale(1.35);opacity:1}}
+
+.winch-mark-body,.winch-mark-sig{transform-box:fill-box;transform-origin:50% 60%}
+.winch-mark .winch-mark-body{animation:winch-mark-bob 4.6s ease-in-out infinite;animation-delay:var(--winch-delay,0s)}
+.winch-mark .winch-mark-sig{animation:winch-mark-pulse 6.4s ease-in-out infinite;animation-delay:var(--winch-delay,0s)}
+.winch-mark.is-working .winch-mark-body{animation:winch-mark-work 1.1s ease-in-out infinite}
+.winch-mark.is-working .winch-mark-sig{animation-duration:2.3s}
+
+/* Small: stay still, working or not. */
+.winch-mark[data-avatar-small] .winch-mark-body,
+.winch-mark[data-avatar-small] .winch-mark-sig {
+  animation: none;
+}
+
+/* Offscreen (or in a hidden panel): paused, so a long list costs nothing. */
+.winch-mark[data-avatar-offscreen] .winch-mark-body,
+.winch-mark[data-avatar-offscreen] .winch-mark-sig {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .winch-mark .winch-mark-body,
+  .winch-mark .winch-mark-sig {
+    animation: none !important;
+  }
+}
+/* Windows: the system animation setting, which the media query misses there (utils/reducedMotion.ts). */
+:root[data-reduced-motion] .winch-mark .winch-mark-body,
+:root[data-reduced-motion] .winch-mark .winch-mark-sig {
+  animation: none !important;
+}
+
+/* A hidden window draws no frames, and Blink frees a removed element's CSS
+ * animations only on a frame: stop (not pause) the motion so a page drawn and
+ * removed while hidden leaves nothing behind (utils/reducedMotion.ts). */
+:root[data-document-hidden] .winch-mark .winch-mark-body,
+:root[data-document-hidden] .winch-mark .winch-mark-sig {
+  animation: none !important;
+}
