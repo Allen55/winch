@@ -16,7 +16,7 @@ In the project tree, a “session” is a **workspace row**; individual panes ar
 
 ## Planned
 
-The next priority is quick switching across projects and sessions. Other ideas include automatic filing by project folder, project defaults, saved layouts, a GitHub issues/PR/CI panel, and issue-to-worktree-agent launch. These are proposals, not shipped features. See [ROADMAP.md](ROADMAP.md) for scope, order and acceptance criteria.
+The next priority is quick switching across projects and sessions. Other ideas include automatic filing by project folder, project defaults, saved layouts, a GitHub issues/PR/CI panel, and issue-to-worktree-agent launch. Several of them extend features wmux already has (a Ctrl+K palette, a GitHub issues and PR page, issue-to-agent handoff), which the roadmap lists. These are proposals, not shipped features. See [ROADMAP.md](ROADMAP.md) for scope, order and acceptance criteria.
 
 ## Build from source
 
