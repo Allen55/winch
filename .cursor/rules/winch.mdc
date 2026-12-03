@@ -1,0 +1,6 @@
+---
+description: Core Winch repository guidance
+alwaysApply: true
+---
+
+Read `AGENTS.md` before changing this repository. Use `README.md` for current shipped status, `ROADMAP.md` for proposed slices, and `CLAUDE.md` for repository decisions. Read `DESIGN.md` before UI changes. Keep each PR bounded and report checks accurately.
