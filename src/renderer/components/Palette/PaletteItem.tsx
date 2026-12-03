@@ -1,8 +1,10 @@
 import React, { memo } from 'react';
 import { useT } from '../../hooks/useT';
 import type { ShortcutActionId } from '../../../shared/keymap';
+import type { AgentStatus } from '../../../shared/types';
+import { StatusMarkView } from '../Sidebar/AgentMarks';
 
-export type PaletteCategory = 'workspace' | 'surface' | 'command' | 'recent';
+export type PaletteCategory = 'workspace' | 'surface' | 'command' | 'recent' | 'project';
 
 export interface PaletteItemData {
   id: string;
@@ -12,6 +14,17 @@ export interface PaletteItemData {
   action: () => void;
   /** The keymap action this row runs, when it can be given a shortcut. */
   shortcut?: ShortcutActionId;
+  // ── Winch slice 02: project-aware rows (Palette/paletteSearch.ts) ──
+  /** Matched after the label, at a lower weight (project, branch, agents). */
+  keywords?: readonly string[];
+  /** Muted context after the label, e.g. `winch · main · Claude Code`. */
+  meta?: string;
+  /** The row's project, so `@project` can scope to it. */
+  projectId?: string;
+  /** Lower = more urgent (fleet ATTENTION_CLASS_RANK); breaks score ties. */
+  attentionRank?: number;
+  /** A session row's status, drawn as the sidebar's mark. */
+  status?: AgentStatus;
 }
 
 interface PaletteItemProps {
@@ -36,6 +49,7 @@ function PaletteItem({ item, isActive, onClick, combo, onSetShortcut }: PaletteI
     surface: t('palette.catSurface'),
     command: t('palette.catCommand'),
     recent: t('palette.catRecent'),
+    project: t('palette.catProject'),
   };
 
   return (
@@ -56,7 +70,20 @@ function PaletteItem({ item, isActive, onClick, combo, onSetShortcut }: PaletteI
       <span className="shrink-0 w-4 h-4 flex items-center justify-center text-[var(--text-sub)]">
         {item.icon}
       </span>
-      <span className="flex-1 truncate text-[13px] leading-5">{item.label}</span>
+      {/* A session row carries the sidebar's status mark (shape first,
+          colour second; an idle session draws an empty box so names align),
+          and its project, branch and agents as muted context, the way the
+          agent mention picker lists a pane (DESIGN.md decisions log,
+          2026-09-25). */}
+      {item.status && <StatusMarkView status={item.status} quiet />}
+      <span className="flex min-w-0 flex-1 items-baseline gap-2">
+        <span className="truncate text-[13px] leading-5">{item.label}</span>
+        {item.meta && (
+          <span className="min-w-0 flex-1 truncate text-[12px] leading-4 text-[var(--text-sub)]" data-palette-meta>
+            {item.meta}
+          </span>
+        )}
+      </span>
       {/* The key chip doubles as the pointer route to rebinding (the keyboard
           route is Ctrl+Enter). An unbound row offers it on the active row
           only, so the list does not fill up with empty placeholders. A span,

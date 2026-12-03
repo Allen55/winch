@@ -721,6 +721,9 @@ export const zh = {
   'palette.catSurface': '标签页',
   'palette.catCommand': '命令',
   'palette.catRecent': '最近',
+  'palette.catProject': '项目',
+  'palette.projectSessions': '{count} 个会话',
+  'palette.projectSessionsOne': '1 个会话',
 
   // Terminal
   'terminal.exited': '进程已退出，代码 {code}',

@@ -3,6 +3,11 @@ import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../../stores';
 import { selectWorkspaceIdName } from '../../stores/selectors/workspaceProjections';
 import PaletteItem, { type PaletteItemData, type PaletteCategory } from './PaletteItem';
+import { rankItems, sessionMeta } from './paletteSearch';
+import { ATTENTION_CLASS_RANK, selectWorkspaceAttentionClasses, type FleetAttentionClass } from '../../stores/selectors/fleet';
+import { getWorkspaceLeafPanes } from '../../../shared/paneUtils';
+import { IconFolder } from '../icons';
+import type { AgentStatus } from '../../../shared/types';
 import { useT } from '../../hooks/useT';
 import { useIpc } from '../../hooks/useIpc';
 import { resolveStartupCwd, withWorkspaceProfile } from '../../utils/ptyCreateOptions';
@@ -108,44 +113,17 @@ function IconSave() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Fuzzy match helper
-// Scores a string against a query. Returns null if no match, else a score
-// (higher = better). Consecutive character matches are rewarded.
-// ---------------------------------------------------------------------------
+// Fuzzy matching, the `@project` scope and ranking live in ./paletteSearch.
 
-function fuzzyScore(str: string, query: string): number | null {
-  if (query.length === 0) return 0;
-  const s = str.toLowerCase();
-  const q = query.toLowerCase();
-  let si = 0;
-  let qi = 0;
-  let score = 0;
-  let consecutive = 0;
-  let lastMatchIdx = -1;
-
-  while (si < s.length && qi < q.length) {
-    if (s[si] === q[qi]) {
-      // Reward consecutive matches and start-of-word matches
-      consecutive++;
-      if (lastMatchIdx === si - 1) {
-        score += 2 + consecutive;
-      } else {
-        consecutive = 0;
-        score += 1;
-      }
-      // Bonus for matching at word start
-      if (si === 0 || s[si - 1] === ' ' || s[si - 1] === '-' || s[si - 1] === '_') {
-        score += 3;
-      }
-      lastMatchIdx = si;
-      qi++;
-    }
-    si++;
-  }
-
-  return qi === q.length ? score : null;
-}
+/** A session row's mark for its attention class (the sidebar's grammar). */
+const STATUS_OF_CLASS: Record<FleetAttentionClass, AgentStatus> = {
+  needsYou: 'awaiting_input',
+  error: 'error',
+  finished: 'complete',
+  running: 'running',
+  unconfirmed: 'idle',
+  idle: 'idle',
+};
 
 // The keymap action behind each "Move Pane …" command.
 const MOVE_PANE_ACTIONS = {
@@ -172,6 +150,8 @@ export default function CommandPalette() {
     s.commandPaletteVisible ? s.workspaces.find((w) => w.id === s.activeWorkspaceId) : undefined,
   );
   const layoutTemplates = useStore((s) => s.layoutTemplates);
+  // Winch slice 02: projects are rows of their own and give sessions context.
+  const workspaceGroups = useStore((s) => s.workspaceGroups);
 
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
@@ -229,15 +209,62 @@ export default function CommandPalette() {
   const buildItems = useCallback((): PaletteItemData[] => {
     const items: PaletteItemData[] = [];
 
-    // Workspaces
+    // Sessions (workspace rows). Winch slice 02: each carries its project,
+    // branch and agents as muted context and search keywords, and its status
+    // as the sidebar's mark. Read from one snapshot when the list is built
+    // (the palette rebuilds on open); agents are only those the app has
+    // attributed to a terminal (surfaceAgent), never guessed from titles.
+    const snap = useStore.getState();
+    const groupById = new Map(workspaceGroups.map((g) => [g.id, g]));
+    const classes = selectWorkspaceAttentionClasses(snap);
+    const fullById = new Map(snap.workspaces.map((w) => [w.id, w]));
+    const sessionsByProject = new Map<string, string[]>();
     workspaces.forEach((ws) => {
+      const full = fullById.get(ws.id);
+      const project = full?.groupId ? groupById.get(full.groupId) : undefined;
+      if (project) sessionsByProject.set(project.id, [...(sessionsByProject.get(project.id) ?? []), ws.id]);
+      const branch = full?.metadata?.gitBranch || undefined;
+      const agents = full
+        ? [...new Set(getWorkspaceLeafPanes(full).flatMap((leaf) => leaf.surfaces
+          .map((surface) => (surface.ptyId ? snap.surfaceAgent?.[surface.ptyId]?.name : undefined))
+          .filter((name): name is string => !!name)))]
+        : [];
+      const cls = classes[ws.id] ?? 'idle';
       items.push({
         id: `ws-${ws.id}`,
         label: ws.name,
         category: 'workspace' as PaletteCategory,
         icon: <IconWorkspace />,
+        meta: sessionMeta({ project: project?.name, branch, agents }) || undefined,
+        keywords: [project?.name, branch, ...agents].filter((k): k is string => !!k),
+        projectId: project?.id,
+        attentionRank: ATTENTION_CLASS_RANK[cls],
+        status: STATUS_OF_CLASS[cls],
         action: () => {
           useStore.getState().setActiveWorkspace(ws.id);
+          showWorkspaces(useStore.getState());
+          setVisible(false);
+        },
+      });
+    });
+
+    // Projects: picking one opens it in the sidebar and selects its first
+    // session (sidebar order is the stored order inside a project). An empty
+    // project only opens.
+    workspaceGroups.forEach((group) => {
+      const members = sessionsByProject.get(group.id) ?? [];
+      items.push({
+        id: `project-${group.id}`,
+        label: group.name,
+        category: 'project' as PaletteCategory,
+        icon: <IconFolder />,
+        meta: members.length === 1 ? t('palette.projectSessionsOne') : t('palette.projectSessions', { count: members.length }),
+        keywords: group.folder ? [group.folder] : undefined,
+        projectId: group.id,
+        action: () => {
+          const st = useStore.getState();
+          st.setWorkspaceGroupCollapsed(group.id, false);
+          if (members[0]) st.setActiveWorkspace(members[0]);
           showWorkspaces(useStore.getState());
           setVisible(false);
         },
@@ -683,22 +710,20 @@ export default function CommandPalette() {
     }
 
     return items;
-  }, [workspaces, activeWorkspaceId, activeWorkspaceForItems, activeTask, layoutTemplates, setVisible, ipcInvoke, recentCommands, togglePalette, plugins, projectConfigs, t]);
+  }, [workspaces, workspaceGroups, activeWorkspaceId, activeWorkspaceForItems, activeTask, layoutTemplates, setVisible, ipcInvoke, recentCommands, togglePalette, plugins, projectConfigs, t]);
 
   // -------------------------------------------------------------------------
   // Filtered + scored results — useMemo to cache across renders
   // -------------------------------------------------------------------------
 
+  // Built once per change of its inputs, not per keystroke: session rows
+  // carry per-workspace context (agents, branch, status) that is not free.
+  const allItems = useMemo(() => buildItems(), [buildItems]);
   const results = useMemo((): PaletteItemData[] => {
-    const all = buildItems();
-    if (!query.trim()) return all;
-
-    return all
-      .map((item) => ({ item, score: fuzzyScore(item.label, query.trim()) }))
-      .filter((x) => x.score !== null)
-      .sort((a, b) => (b.score as number) - (a.score as number))
-      .map((x) => x.item);
-  }, [buildItems, query]);
+    // Winch slice 02: label first, then project / branch / agent keywords;
+    // `@project` scopes; equal scores put the session that needs you first.
+    return rankItems(allItems, query, workspaceGroups);
+  }, [allItems, query, workspaceGroups]);
 
   // -------------------------------------------------------------------------
   // Reset state when opened

@@ -1487,6 +1487,9 @@ export const pl = {
   'palette.catSurface': 'Karta',
   'palette.catCommand': 'Polecenie',
   'palette.catRecent': 'Ostatnie',
+  'palette.catProject': 'Projekt',
+  'palette.projectSessions': 'Sesje: {count}',
+  'palette.projectSessionsOne': '1 sesja',
 
   // Terminal
   'terminal.exited': 'Proces zakończony z kodem {code}',
