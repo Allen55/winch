@@ -1,6 +1,6 @@
 # Winch roadmap
 
-This is a planning document, not a release promise. A feature is “shipped” here only when merged into `main`; a release and a real-app check are separate milestones. Keep this file current when a slice changes scope or lands.
+This is a planning document, not a release promise. A feature is "shipped" here only when merged into `main`; a release and a real-app check are separate milestones. Keep this file current when a slice changes scope or lands.
 
 ## Goal
 
@@ -13,26 +13,59 @@ Make 30–50 concurrent AI CLI and shell sessions understandable across projects
 - **Compatibility:** no daemon or protocol change. Older wmux session files load; an older build may drop the added project metadata when it saves.
 - **Existing limits remain:** 20 panes per local workspace, 200 daemon sessions, 15 WebGL contexts, 200 projects/workspace groups. Remote mirror view separately caps displayed panes at six.
 
-## Next: validate slice 1 in a running app
+## Read this before planning anything: wmux already has most of it
 
-Run a Windows build from the merged source. Create and rename a project; set color, pin and folder; drag projects and workspace rows; move a row to Unsorted; close and reopen the window; confirm sessions and settings return. Check light and dark themes and keyboard/menu paths. Record bugs as separate issues or focused PRs.
+wmux already ships a version of almost every later item. **The Winch work is making those features understand projects, not building them again.** Check the existing code first; a PR that adds a second palette, Git panel or layout system will be sent back.
 
-## Proposed slice 2: quick switching
+| Roadmap item | Already in wmux | Where |
+|---|---|---|
+| Quick switching | A Ctrl+K command palette (workspaces, tabs, commands, fuzzy match on the name only) | `src/renderer/components/Palette/CommandPalette.tsx`, `commandPalette` in `src/shared/keymap.ts` |
+| Saved layouts | Per-workspace pane layout templates; saved multiview grids of several workspaces | `saveLayoutTemplate` / `applyLayoutTemplate` and `multiviewSavedGroups` in `uiSlice.ts` |
+| GitHub panel | A Git rail page: issues, pull requests with checks and reviews, worktrees, all through `gh` | `src/renderer/components/Git/`, `src/main/git/` |
+| Issue to worktree to agent | Sending an issue or PR to an agent pane, with "Start in a new worktree" and tracked work links | `Git/HandoffPopover.tsx`, `src/main/git/handoff.ts` |
+| Project folders | A per-workspace profile (startup cwd, command, env) and per-folder `wmux.json` project configs | `WorkspaceProfile` in `shared/types.ts`, `projectConfigSlice.ts` |
 
-A Ctrl+K palette for finding and activating projects and workspace sessions, with branch and agent labels where reliable metadata already exists. Search should remain usable with at least 40 workspace rows. Reuse existing store selectors and activation actions; do not create a second session registry.
+## Slices
 
-**Acceptance:** open the palette from anywhere, type a partial name, see unambiguous project and session context, activate a result, and navigate by keyboard. Cover empty, duplicate-name and missing-metadata cases. Add focused tests for ranking and activation, then check it in the app. Write a short implementation plan before code.
+Each slice has a spec in [`docs/winch/slices/`](docs/winch/slices/) with the existing code it extends, requirements, out of scope, files likely touched, acceptance checks and tests. **Work only from a spec, and only on a slice marked `ready`.**
 
-## Later candidates
+**Status values:**
 
-1. **Automatic project filing and defaults.** File a new workspace by project folder when the match is unambiguous. Consider a default agent or command for “New session here.” Define behavior for nested or overlapping folders before coding.
-2. **Saved layouts.** Restore useful focus and overview arrangements without reviving every hidden terminal view. Specify what is saved, what survives a restart and how layouts behave when sessions disappear.
-3. **GitHub panel.** Show issues, PRs and CI for the active project's repository. Define authentication, refresh and error handling; prefer the existing `gh` workflow only after verifying it fits this codebase.
-4. **Issue to worktree to agent.** Start from a selected issue, make an isolated worktree and launch an agent with explicit context. Specify cleanup and failed-launch recovery.
-5. **Scale and polish.** Profile 30–50 sessions in a real app before changing caps. Revisit the six-pane remote mirror, translation coverage, project status density and the default red project dot with measured UX feedback.
+- `done`: merged.
+- `in review`: PR open.
+- `in progress`: an agent owns it.
+- `ready`: spec is complete and unblocked.
+- `blocked`: waiting on another slice.
+- `needs decision`: the owner must answer the spec's open questions.
 
-Cross-agent handoff, per-pane filing, nested projects and changing the terminal architecture are not committed milestones.
+| # | Slice | Spec | Status | Owner | Depends on | Can run in parallel with |
+|---|---|---|---|---|---|---|
+| 01 | Project tree sidebar | [project-tree.md](docs/winch/project-tree.md) | done ([#2](https://github.com/Allen55/winch/pull/2)) | Claude Code | none | none |
+| 01-V | Validate slice 1 in a running app | [07-B](docs/winch/slices/07-hardening-and-polish.md#07-b-real-app-verification-of-slice-01) | ready (needs a Windows build) | none | none | anything |
+| 02 | Project-aware Ctrl+K palette (quick switching) | [02](docs/winch/slices/02-project-aware-palette.md) | in progress | Claude Code | none | 04, 05 |
+| 03 | Project folders and defaults | [03](docs/winch/slices/03-project-folders-and-defaults.md) | needs decision | none | none | 05 |
+| 04 | Saved project views | [04](docs/winch/slices/04-saved-project-views.md) | needs decision | none | none | 02, 05 |
+| 05 | GitHub panel follows the project | [05](docs/winch/slices/05-github-panel-per-project.md) | ready | none | 03 for the folder fallback (works without it) | 02, 03, 04 |
+| 06 | Issue to agent inside a project | [06](docs/winch/slices/06-issue-to-project-agent.md) | blocked | none | 03, 05 | 02, 04 |
+| 07 | Hardening and polish (small tasks) | [07](docs/winch/slices/07-hardening-and-polish.md) | ready, task by task | none | none | any |
+
+### Next: validate slice 1 in a running app
+
+Run a Windows build from the merged source:
+
+1. Create and rename a project; set color, pin and folder.
+2. Drag projects and workspace rows, and move a row to Unsorted.
+3. Close and reopen the window, and confirm sessions and settings return.
+4. Check light and dark themes, and the keyboard and menu paths.
+
+Record bugs as separate issues or focused PRs.
 
 ## How to take a slice
 
-Read `README.md`, `AGENTS.md`, `CLAUDE.md`, `DESIGN.md` for UI work, and the relevant existing code and tests. Keep changes bounded, preserve upstream compatibility where practical, and document migrations for persisted state. A roadmap item is not authorization to build every later item in the same PR.
+1. Read `README.md`, `AGENTS.md`, `CLAUDE.md`, `DESIGN.md` for UI work, and the slice spec.
+2. Check the spec's "What already exists" against the current code. If the spec is wrong or an open question blocks you, write it under the spec's "Open questions" and stop.
+3. Claim it: set the owner and `in progress` in this table in your first commit, on a branch named as the spec says.
+4. Keep the PR to that one slice. A roadmap item is not authorization to build every later item in the same PR.
+5. When the PR is open, set the row to `in review` with the link; the person who merges sets it to `done`.
+
+Cross-agent handoff, per-pane filing, nested projects, raising the caps and changing the terminal architecture are not committed milestones.
