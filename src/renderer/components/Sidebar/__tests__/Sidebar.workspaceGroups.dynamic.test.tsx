@@ -346,4 +346,24 @@ describe('Sidebar workspace groups', () => {
     });
     expect(useStore.getState().workspaces.find((w) => w.id === 'a')?.groupId).toBeUndefined();
   });
+
+  // Winch slice 05: the worst CI state of the project's open PRs, from the PR
+  // state each row already carries; nothing without one.
+  it('the project header shows a failing check, a pending ring, and nothing when green', () => {
+    const withPr = (checks: 'passing' | 'pending' | 'failing') => {
+      act(() => useStore.setState((s) => ({
+        workspaces: s.workspaces.map((w) => (w.id === 'b' ? { ...w, metadata: { pr: { number: 3, state: 'open', checks, url: 'https://github.com/o/r/pull/3' } } } : w)),
+      })));
+    };
+    seed({ groups: [{ id: 'g1', name: 'Client A' }], members: { b: 'g1', d: 'g1' } });
+    act(() => root.render(<Sidebar />));
+    expect(head('g1')!.querySelector('[data-project-checks]')).toBeNull();
+    withPr('failing');
+    expect(head('g1')!.querySelector('[data-project-checks="failing"] [data-bucket="fail"]')).not.toBeNull();
+    expect(head('g1')!.getAttribute('aria-label')).toContain('checks failing');
+    withPr('pending');
+    expect(head('g1')!.querySelector('[data-project-checks="pending"] [data-bucket="pending"]')).not.toBeNull();
+    withPr('passing');
+    expect(head('g1')!.querySelector('[data-project-checks]')).toBeNull();
+  });
 });

@@ -51,8 +51,9 @@ export function usePrChecks(repoPath: string, pr: PrSummary, refreshKey: number)
 const https = (url: string) => url.startsWith('https://');
 const openUrl = (url: string) => { if (https(url)) window.open(url, '_blank'); };
 
-/** A check's state as a mark: green pass and red fail; the rest muted. */
-function CheckMark({ bucket }: { bucket: PrCheckBucket }): React.ReactElement {
+/** A check's state as a mark: green pass and red fail; the rest muted. Also the
+ *  project header's CI roll-up (Winch slice 05). */
+export function CheckMark({ bucket }: { bucket: PrCheckBucket }): React.ReactElement {
   const t = useT();
   const glyph = bucket === 'pass' ? <IconCheck size={12} />
     : bucket === 'fail' ? <IconX size={12} />

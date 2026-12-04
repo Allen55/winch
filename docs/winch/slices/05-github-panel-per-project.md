@@ -1,6 +1,6 @@
 # Slice 05: GitHub panel follows the project
 
-**Status:** ready · **Branch:** `slice-05-git-per-project`
+**Status:** in review ([#10](https://github.com/Allen55/winch/pull/10), Claude Code) · **Branch:** `slice-05-git-per-project`
 
 ## Goal
 

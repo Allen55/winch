@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { partitionWorkspaceGroups, projectDropMove, projectStatusRollup, sessionDropFiles, workspaceDropMovesRow, workspaceListPart } from '../workspaceGroupRows';
+import { partitionWorkspaceGroups, projectDropMove, projectPrChecks, projectStatusRollup, sessionDropFiles, workspaceDropMovesRow, workspaceListPart } from '../workspaceGroupRows';
 import { ORPHAN_GROUP_KEY } from '../sidebarTree';
 import type { WorkspaceGroup } from '../../../../shared/workspaceGroups';
 
@@ -117,5 +117,18 @@ describe('sessionDropFiles', () => {
     expect(sessionDropFiles('g1', 'g1', false)).toBe(false);
     expect(sessionDropFiles(undefined, undefined, false)).toBe(false);
     expect(sessionDropFiles(undefined, 'g1', true)).toBe(false);
+  });
+});
+
+describe('projectPrChecks (Winch slice 05)', () => {
+  const pr = (state: string, checks: 'passing' | 'pending' | 'failing' | null) => ({ state, checks });
+  it('failing beats pending; passing, no checks and no PR draw nothing', () => {
+    expect(projectPrChecks([pr('open', 'passing'), pr('draft', 'pending'), pr('open', 'failing')])).toBe('failing');
+    expect(projectPrChecks([pr('open', 'passing'), undefined, pr('draft', 'pending')])).toBe('pending');
+    expect(projectPrChecks([pr('open', 'passing'), pr('open', null), null])).toBeNull();
+    expect(projectPrChecks([])).toBeNull();
+  });
+  it('a merged or closed PR does not count', () => {
+    expect(projectPrChecks([pr('merged', 'failing'), pr('closed', 'pending')])).toBeNull();
   });
 });

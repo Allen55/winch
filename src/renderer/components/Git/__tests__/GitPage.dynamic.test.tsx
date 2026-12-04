@@ -802,3 +802,102 @@ describe('Git page — a workspace folder holding several repos (#2438)', () => 
     expect(container.querySelector('[data-git-no-repo]')?.textContent).toBe('Not a git repository — focus a pane inside a repo.');
   });
 });
+
+// Winch slice 05 (docs/winch/slices/05-github-panel-per-project.md): the repo
+// menu's This project follows the active workspace's project, and All repos
+// by repo sections the repos by project.
+describe('Git page: projects', () => {
+  beforeEach(() => { act(() => useStore.setState({ workspaceGroups: [] })); });
+  afterEach(() => { act(() => useStore.setState({ workspaceGroups: [] })); });
+  const repoText = () => container.querySelector('[data-git-page-repo]')?.textContent;
+  const projectLine = () => container.querySelector('[data-git-project-line]')?.textContent ?? null;
+  const setProjects = (groups: { id: string; name: string; folder?: string }[], member: Record<string, string>) => {
+    act(() => useStore.setState((s) => ({
+      workspaceGroups: groups,
+      workspaces: s.workspaces.map((w) => (member[w.id] ? { ...w, groupId: member[w.id] } : w)),
+    })));
+  };
+
+  it('This project shows the active project\'s repo, moves with the project, and is kept', async () => {
+    setProjects([{ id: 'web', name: 'web' }, { id: 'tools', name: 'tools' }], { a: 'web', b: 'web', c: 'tools' });
+    act(() => root.render(createElement(GitPage)));
+    await settle();
+    await chooseRepo('project');
+    expect(repoText()).toBe('o/alpha');
+    expect(projectLine()).toBe('Following project web');
+    expect(localStorage.getItem('wmux.git.repo')).toBe('project');
+    act(() => useStore.setState({ activeWorkspaceId: 'c' }));
+    await settle();
+    expect(repoText()).toBe('beta');
+    expect(projectLine()).toBe('Following project tools');
+    // Kept across a restart.
+    act(() => root.unmount());
+    act(() => useStore.setState({ gitPage: { ...initialGitPageState(), tab: 'prs' } }));
+    root = createRoot(container);
+    act(() => root.render(createElement(GitPage)));
+    await settle();
+    expect(repoText()).toBe('beta');
+    expect(useStore.getState().gitPage.byProject).toBe(true);
+  });
+
+  it('the project\'s folder decides between its repos; without it, the active session\'s repo breaks a tie', async () => {
+    act(() => useStore.setState((s) => ({ workspaces: [...s.workspaces, workspace('e', '/code/alpha')] })));
+    setProjects([{ id: 'tools', name: 'tools' }], { c: 'tools', e: 'tools' });
+    act(() => useStore.setState({ activeWorkspaceId: 'c' }));
+    act(() => root.render(createElement(GitPage)));
+    await settle();
+    await chooseRepo('project');
+    expect(repoText()).toBe('beta');
+    act(() => useStore.setState({ workspaceGroups: [{ id: 'tools', name: 'tools', folder: '/code/alpha' }] }));
+    await settle();
+    expect(repoText()).toBe('o/alpha');
+  });
+
+  it('a session in no project is followed as before, with no project line', async () => {
+    setProjects([{ id: 'tools', name: 'tools' }], { c: 'tools' });
+    act(() => root.render(createElement(GitPage)));
+    await settle();
+    await chooseRepo('project');
+    expect(repoText()).toBe('o/alpha');
+    expect(projectLine()).toBeNull();
+  });
+
+  it('without projects the menu has no This project, and a kept choice follows the workspace', async () => {
+    localStorage.setItem('wmux.git.repo', 'project');
+    act(() => useStore.setState({ gitPage: { ...initialGitPageState(), tab: 'prs' } }));
+    act(() => root.render(createElement(GitPage)));
+    await settle();
+    expect(repoText()).toBe('o/alpha');
+    act(() => switcher().click());
+    await settle();
+    expect(container.querySelector('[data-git-repo-option="project"]')).toBeNull();
+    expect(container.querySelector('[role="option"][aria-selected="true"]')?.getAttribute('data-git-repo-option')).toBe('follow');
+  });
+
+  it('All repos by repo: a project spanning two repos is one labelled section, loose repos last', async () => {
+    act(() => useStore.setState((s) => ({ workspaces: [...s.workspaces, workspace('d', '/tmp/alpha-clone')] })));
+    act(() => useStore.getState().setGitPage({ allLayout: 'repo' }));
+    act(() => root.render(createElement(GitPage)));
+    await settle();
+    await chooseRepo('all');
+    // No project yet: no headings, as before.
+    expect(container.querySelectorAll('.wmux-git-project-head').length).toBe(0);
+    setProjects([{ id: 'web', name: 'web' }], { b: 'web', c: 'web' });
+    await settle();
+    const sections = [...container.querySelectorAll('[data-git-project-section]')].map((sec) => ({
+      head: sec.querySelector('.wmux-git-project-head')?.textContent,
+      repos: [...sec.querySelectorAll('[data-git-repo-group]')].map((g) => g.getAttribute('data-git-repo-group')),
+    }));
+    // alpha has a, b and the clone d: one of three in web, so it is loose.
+    expect(sections).toEqual([
+      { head: 'web', repos: ['beta'] },
+      { head: 'No project', repos: ['alpha'] },
+    ]);
+    setProjects([{ id: 'web', name: 'web' }], { a: 'web', b: 'web', c: 'web' });
+    await settle();
+    expect([...container.querySelectorAll('[data-git-project-section]')].map((sec) => [
+      sec.querySelector('.wmux-git-project-head')?.textContent,
+      ...[...sec.querySelectorAll('[data-git-repo-group]')].map((g) => g.getAttribute('data-git-repo-group')),
+    ])).toEqual([['web', 'alpha', 'beta']]);
+  });
+});

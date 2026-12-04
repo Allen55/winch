@@ -1403,7 +1403,13 @@ refresh button. Nothing about branches or worktrees sits above the lists.
   chosen, so switching workspaces never moves the page. A pick whose repo
   has no open workspace left follows the active one with a muted line, and
   comes back when a workspace reopens there. The picked repo's lists,
-  worktrees and hand-off owner come from its group.
+  worktrees and hand-off owner come from its group. Once a project exists,
+  **Follow this project** sits above Follow: the page shows the active
+  workspace's project's repo (its folder's repo when a session of the
+  project is in it, else the repo most of its sessions are in, a tie going
+  to the active one), with a muted "Following project {name}" line; a
+  workspace in no project, or a project with no session in a repo, is
+  followed as before. Kept across restarts like the other choices.
 
 - **Branch bar:** at the top of the **Worktrees** tab, one line: the active
   workspace's branch in mono, ahead/behind, uncommitted files `+N −M`, the
@@ -1460,7 +1466,12 @@ refresh button. Nothing about branches or worktrees sits above the lists.
   segmented control at the toolbar's right brings back the grouped view:
   every open workspace grouped by repo (the active repo first; clones of
   one remote are one group), another repo's group opening on demand and
-  reading once. The flat list reads every repo once up front; in both,
+  reading once. Once a repo is in a project, By repo sections the groups
+  by project: each project's repos under its name as a muted 11px label (no
+  rule, no colour), in the sidebar's project order with the active repo's
+  project first, and **No project** last. A repo belongs to the project
+  holding most of its workspaces, unless more of them are in no project.
+  The flat list reads every repo once up front; in both,
   only the active repo's list polls. Worktrees stays grouped by repo, with
   the sections inside each checkout. The branch
   bar shows on Worktrees only when the active workspace is in the shown
@@ -1697,7 +1708,10 @@ leaves the page.
   project; never a fill on the header or its rows), and after the name the
   **strongest status** of all its sessions, drawn or not — the needs-you ring
   with its count in `--attention-text`, else the error cross, else a neutral
-  running dot, else nothing — the pattern of Bots › Folders. The status is in
+  running dot, else nothing — the pattern of Bots › Folders. Then the
+  **worst CI state** of the project's open PRs, from the PR each row already
+  carries (no gh call of its own): the Git page's check mark, a red ✕ for a
+  failing check or a muted ring for pending; passing draws nothing. The status is in
   the header's accessible name; the folder is in its tooltip. The header menu
   adds Pin to top / Unpin, Color (the color-tag swatches), Set / Change
   folder…, Clear folder and New session here. Pinned projects lead the
@@ -2701,6 +2715,7 @@ primitives plus `Settings/SettingsLayout.tsx` (`SettingsSection`,
 | 2026-11-30 | The workspace profile dialog (sidebar row › Configure profile…) gains a **Shell** field, a native `Select` between Environment variables and Startup command, with the field's one muted hint line. Its first option is "Global default" (saves nothing); then each shell the app detects, by the name the global Default shell picker shows; after WSL, one "WSL (<distribution>)" entry per installed distribution (plain WSL follows Terminal › WSL distribution). A saved choice the app no longer detects stays selected as "<shell> (not found)", and new terminals fall back to the global default with one warning toast per workspace and choice in a run instead of failing to start; a choice the app cannot confirm (detection returned nothing) also starts the global default, without the toast. A folder inside WSL still opens in WSL, as it does over the global default. No new colour, badge or control style | The profile already set env, the startup command and the folder for new terminals; the shell was the missing one. It lives in the same profile, so it adds no new place a shell can be set from, and the not-found label keeps a removed shell visible instead of silently reverting it |
 | 2026-12-03 | Winch owner decision (project tree slice 1): sidebar groups are Projects with a color dot (red by default), pin, folder and drag-reorder; rows in no project sit under an Unsorted header once a project exists; a project header rolls up its sessions' strongest status. Amends Sidebar › Groups (ungrouped rows no longer keep the list depth while projects exist) | 30+ agent sessions in a flat list were unmanageable; the color dot is the computer-use-color shape and marks identity, never state |
 | 2026-12-03 | Winch slice 02 (owner-approved roadmap): command-palette session rows take the agent mention picker's row grammar — the sidebar's status mark before the name (an idle session draws the empty box), then the session's project, branch and agents as one muted `--text-sub` line after the name, truncated; no new colour. Projects are rows of their own (folder icon, `N sessions`, category Project): picking one opens it in the sidebar and selects its first session. `@project` at the start of the query scopes the list to that project; equal matches list the session that needs you first | With 30+ sessions, names repeat across projects (`tests`, `api`) and a name-only list could not tell them apart; the mention picker already shows status and workspace this way, so the palette keeps one grammar |
+| 2026-12-04 | Winch slice 05 (owner-approved roadmap): the Git page's repo menu gains Follow this project (folder repo, else the majority repo of the project's sessions); All repos › By repo is sectioned by project with muted name labels; a project header shows its open PRs' worst CI state with the Git page's check mark (✕ failing, ring pending, nothing when green). The badge reads the PR state rows already carry, so it adds no polling and nothing appears without gh | With projects in the sidebar, the Git page still followed one pane at a time and a project spanning repos was scattered; the badge reuses an existing mark and the existing PR read, keeping colour for state only |
 
 ### Desktop conversation view
 

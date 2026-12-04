@@ -45,7 +45,7 @@ Each slice has a spec in [`docs/winch/slices/`](docs/winch/slices/) with the exi
 | 02 | Project-aware Ctrl+K palette (quick switching) | [02](docs/winch/slices/02-project-aware-palette.md) | done ([#8](https://github.com/Allen55/winch/pull/8)) | Claude Code | none | 04, 05 |
 | 03 | Project folders and defaults | [03](docs/winch/slices/03-project-folders-and-defaults.md) | needs decision | none | none | 05 |
 | 04 | Saved project views | [04](docs/winch/slices/04-saved-project-views.md) | needs decision | none | none | 02, 05 |
-| 05 | GitHub panel follows the project | [05](docs/winch/slices/05-github-panel-per-project.md) | ready | none | 03 for the folder fallback (works without it) | 02, 03, 04 |
+| 05 | GitHub panel follows the project | [05](docs/winch/slices/05-github-panel-per-project.md) | in review | Claude Code | 03 for the folder fallback (works without it) | 02, 03, 04 |
 | 06 | Issue to agent inside a project | [06](docs/winch/slices/06-issue-to-project-agent.md) | blocked | none | 03, 05 | 02, 04 |
 | 07 | Hardening and polish (small tasks) | [07](docs/winch/slices/07-hardening-and-polish.md) | ready, task by task | none | none | any |
 

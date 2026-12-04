@@ -103,6 +103,25 @@ export function projectStatusRollup(classes: readonly FleetAttentionClass[]): {
 }
 
 /**
+ * The worst CI state among a project's open pull requests (Winch slice 05):
+ * the PR each session's branch has (`workspace.metadata.pr`, already read
+ * and polled for the row's PR badge, so this costs no gh call). Failing
+ * beats pending; passing, no checks, or no open PR is null (nothing drawn).
+ * A merged or closed PR's checks are not the project's problem any more.
+ */
+export function projectPrChecks(
+  prs: readonly ({ state: string; checks: 'passing' | 'pending' | 'failing' | null } | null | undefined)[],
+): 'failing' | 'pending' | null {
+  let pending = false;
+  for (const pr of prs) {
+    if (!pr || (pr.state !== 'open' && pr.state !== 'draft')) continue;
+    if (pr.checks === 'failing') return 'failing';
+    if (pr.checks === 'pending') pending = true;
+  }
+  return pending ? 'pending' : null;
+}
+
+/**
  * Dropping the dragged project header on another project's header: the move
  * to make, or null when it would change nothing. The dragged project takes
  * the target's place and its pin state, so dropping beside a pinned project

@@ -25,6 +25,9 @@ export interface GitPageState {
   /** The repo picked in the header (its group key: the remote key, or
    *  `path:<main worktree>` without one); null follows the active workspace. */
   pick: string | null;
+  /** With no pick, follow the active workspace's project rather than the
+   *  workspace itself: its repo is the project's (projectRepo). Winch slice 05. */
+  byProject?: boolean;
   tab: GitPageTab;
   issueFilter: IssueFilter;
   selected: GitSelection | null;
@@ -103,13 +106,19 @@ export function saveGitTab(tab: GitPageTab): void {
   }
 }
 
-/** Where the repo choice is kept: 'all', 'follow' or `repo:<group key>`. */
+/** The repo choice: All repos, a picked repo, follow the active workspace,
+ *  or follow its project. */
+export type GitRepoChoice = Pick<GitPageState, 'scope' | 'pick' | 'byProject'>;
+
+/** Where the repo choice is kept: 'all', 'follow', 'project' or `repo:<group key>`.
+ *  A build without projects reads 'project' as 'follow'. */
 export const GIT_REPO_KEY = 'wmux.git.repo';
 
-export function readGitRepoChoice(): Pick<GitPageState, 'scope' | 'pick'> {
+export function readGitRepoChoice(): GitRepoChoice {
   try {
     const v = localStorage.getItem(GIT_REPO_KEY);
     if (v === 'all') return { scope: 'all', pick: null };
+    if (v === 'project') return { scope: 'repo', pick: null, byProject: true };
     if (v?.startsWith('repo:') && v.length > 5) return { scope: 'repo', pick: v.slice(5) };
   } catch {
     /* no storage */
@@ -117,9 +126,9 @@ export function readGitRepoChoice(): Pick<GitPageState, 'scope' | 'pick'> {
   return { scope: 'repo', pick: null };
 }
 
-export function saveGitRepoChoice(choice: Pick<GitPageState, 'scope' | 'pick'>): void {
+export function saveGitRepoChoice(choice: GitRepoChoice): void {
   try {
-    localStorage.setItem(GIT_REPO_KEY, choice.scope === 'all' ? 'all' : choice.pick ? `repo:${choice.pick}` : 'follow');
+    localStorage.setItem(GIT_REPO_KEY, choice.scope === 'all' ? 'all' : choice.pick ? `repo:${choice.pick}` : choice.byProject ? 'project' : 'follow');
   } catch {
     /* no storage: the choice lasts this session */
   }
