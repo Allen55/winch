@@ -1,6 +1,6 @@
 # Slice 02: Project-aware Ctrl+K palette
 
-**Status:** in progress (Claude Code) · **Branch:** `slice-02-palette`
+**Status:** done, merged in [#8](https://github.com/Allen55/winch/pull/8) (not yet checked in a running app, see #5)
 
 ## Goal
 

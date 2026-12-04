@@ -42,7 +42,7 @@ Each slice has a spec in [`docs/winch/slices/`](docs/winch/slices/) with the exi
 |---|---|---|---|---|---|---|
 | 01 | Project tree sidebar | [project-tree.md](docs/winch/project-tree.md) | done ([#2](https://github.com/Allen55/winch/pull/2)) | Claude Code | none | none |
 | 01-V | Validate slice 1 in a running app | [07-B](docs/winch/slices/07-hardening-and-polish.md#07-b-real-app-verification-of-slice-01) | ready (needs a Windows build) | none | none | anything |
-| 02 | Project-aware Ctrl+K palette (quick switching) | [02](docs/winch/slices/02-project-aware-palette.md) | in progress | Claude Code | none | 04, 05 |
+| 02 | Project-aware Ctrl+K palette (quick switching) | [02](docs/winch/slices/02-project-aware-palette.md) | done ([#8](https://github.com/Allen55/winch/pull/8)) | Claude Code | none | 04, 05 |
 | 03 | Project folders and defaults | [03](docs/winch/slices/03-project-folders-and-defaults.md) | needs decision | none | none | 05 |
 | 04 | Saved project views | [04](docs/winch/slices/04-saved-project-views.md) | needs decision | none | none | 02, 05 |
 | 05 | GitHub panel follows the project | [05](docs/winch/slices/05-github-panel-per-project.md) | ready | none | 03 for the folder fallback (works without it) | 02, 03, 04 |
