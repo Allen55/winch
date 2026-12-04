@@ -36,7 +36,11 @@ import { GhConnectPage } from './GhConnectPage';
 import { ghAuthStateOf, useGhAuthGate } from './ghAuthGate';
 import { selectRemoteScopeName } from './thisComputerOnly';
 import type { GitDragOwner } from './gitPageState';
-import { saveGitAllLayout, saveGitRepoChoice, saveGitTab, shownGitTab, type GitAllLayout, type GitPageState, type GitPageTab, type GitSelection } from './gitPageState';
+import { saveGitAllLayout, saveGitRepoChoice, saveGitTab, shownGitTab, type GitAllLayout, type GitPageTab, type GitRepoChoice, type GitSelection } from './gitPageState';
+import { projectRepo, sectionsByProject } from './projectRepo';
+import { useProjectFolderRepo } from './useProjectFolderRepo';
+import type { StoreState } from '../../stores';
+import { useShallow } from 'zustand/react/shallow';
 import type { PrSummary } from '../../../shared/prSurface';
 import type { IssueFilter, IssueSummary } from '../../../shared/issueSurface';
 
@@ -50,6 +54,13 @@ function repoWeb(key: string | null): { label: string; url: string } | null {
   return m ? { label: `${m[2]}/${m[3]}`, url: `https://${m[1]}/${m[2]}/${m[3]}` } : null;
 }
 const itemsKey = (repoPath: string, kind: GitSelection['kind']) => `${repoPath}\0${kind}`;
+
+/** Each workspace's project id (Winch slice 05); shallow-compared by the caller. */
+function selectGroupIdOf(s: StoreState): Record<string, string | undefined> {
+  const out: Record<string, string | undefined> = {};
+  for (const w of s.workspaces) out[w.id] = w.groupId;
+  return out;
+}
 
 /** One count read's answer, tagged with its repo and the refresh it came under. */
 interface CountAnswer { repoPath: string; gen: number; count?: number }
@@ -82,11 +93,24 @@ export default function GitPage() {
   // Following a workspace whose folder is not a repo: read the groups too, to
   // tell whether its subfolders hold repos to pick from (#2438).
   const followingNoRepo = page.scope === 'repo' && pick === null && remoteScope === null && !active.loading && !active.repo;
-  const groups = useRepoGroups(refreshKey, menuOpen || page.scope === 'all' || pick !== null || followingNoRepo);
-  const pickedGroup = pick && groups ? groups.find((g) => g.key === pick) ?? null : null;
+  // This project (Winch slice 05): with no pick, the active workspace's
+  // project decides the repo (its folder's, else most of its sessions');
+  // a workspace in no project is followed as before.
+  const activeProject = useStore((s) => {
+    const gid = s.workspaces.find((w) => w.id === s.activeWorkspaceId)?.groupId;
+    return gid ? s.workspaceGroups.find((g) => g.id === gid) ?? null : null;
+  });
+  const hasProjects = useStore((s) => s.workspaceGroups.length > 0);
+  const byProject = page.scope === 'repo' && pick === null && !!page.byProject && remoteScope === null;
+  const groupIdOf = useStore(useShallow(selectGroupIdOf));
+  const folderKey = useProjectFolderRepo(activeProject?.folder, byProject && !!activeProject, refreshKey);
+  const groups = useRepoGroups(refreshKey, menuOpen || page.scope === 'all' || pick !== null || followingNoRepo || (byProject && !!activeProject));
+  const projectKey = byProject && activeProject && groups ? projectRepo(activeProject.id, groups, groupIdOf, folderKey) : null;
+  const shownPick = pick ?? projectKey;
+  const pickedGroup = shownPick && groups ? groups.find((g) => g.key === shownPick) ?? null : null;
   // A picked repo with no open workspace left: follow the active one instead.
   const pickMissing = pick !== null && groups !== null && pickedGroup === null;
-  const following = pick === null || pickMissing;
+  const following = shownPick === null || pickMissing;
   // Another computer is on screen (PC rail): the active workspace's files are
   // there, so following it reads nothing and says so; picked repos and All
   // repos are this computer's and stay as they are.
@@ -117,8 +141,8 @@ export default function GitPage() {
   // contradict them, so it is not drawn.
   const reposListed = !active.loading && !active.repo && remoteScope === null
     && (page.scope === 'all' ? !!groups && groups.length > 0 : heldRepos > 0);
-  const choose = (choice: Pick<GitPageState, 'scope' | 'pick'>) => {
-    setGitPage(choice);
+  const choose = (choice: GitRepoChoice) => {
+    setGitPage({ byProject: false, ...choice });
     saveGitRepoChoice(choice);
   };
   // Signed out or no gh: the page is one connect card (re-read on refresh / after a login).
@@ -326,12 +350,14 @@ export default function GitPage() {
       ].filter(Boolean).join(' · ');
       return { value: `repo:${g.key}`, label: groupLabel(g), ...(sub ? { sub } : {}) };
     }),
+    ...(hasProjects ? [{ value: 'project', label: t('git.repoMenu.project') }] : []),
     { value: 'follow', label: t('git.repoMenu.follow') },
   ];
   // A pick with no open workspace left is not an option: the page follows.
-  const menuCurrent = page.scope === 'all' ? 'all' : pick && !pickMissing ? `repo:${pick}` : 'follow';
+  const menuCurrent = page.scope === 'all' ? 'all' : pick && !pickMissing ? `repo:${pick}` : page.byProject && hasProjects ? 'project' : 'follow';
   const onMenuPick = (v: string) => {
     if (v === 'all') choose({ scope: 'all', pick: null });
+    else if (v === 'project') choose({ scope: 'repo', pick: null, byProject: true });
     else if (v === 'follow') choose({ scope: 'repo', pick: null });
     else choose({ scope: 'repo', pick: v.slice(5) });
   };
@@ -361,6 +387,11 @@ export default function GitPage() {
             )}
           </div>
           {pickMissing && <p className="wmux-git-page-summary" data-git-pick-missing>{t('git.repoMenu.missing')}</p>}
+          {byProject && activeProject && (
+            <p className="wmux-git-page-summary" data-git-project-line>
+              {t(pickedGroup ? 'git.repoMenu.projectLine' : 'git.repoMenu.projectNoRepo', { project: activeProject.name })}
+            </p>
+          )}
           {/* A computer the roster has not named yet gets no line, as on the rail pages. */}
           {page.scope === 'repo' && remoteFiles && remoteScope && <p className="wmux-git-page-summary" data-git-remote-files>{t('pcRail.filesNotShown', { name: remoteScope })}</p>}
           {page.scope === 'repo' && !remoteFiles && !resolved && !resolving && (
@@ -613,42 +644,55 @@ function AllLists({ groups, tab, refreshKey, filter, onFilter, sel, onSelect, pu
     [groups, activeWorkspaceId],
   );
   useEffect(() => { onOwners?.(owners); }, [owners, onOwners]);
+  // Winch slice 05: repos sectioned by project, each project's repos under
+  // its name (one unlabelled section, as before, when no repo is in one).
+  const groupIdOf = useStore(useShallow(selectGroupIdOf));
+  const projects = useStore((s) => s.workspaceGroups);
+  const sections = useMemo(() => sectionsByProject(groups ?? [], groupIdOf, projects), [groups, groupIdOf, projects]);
   if (groups === null) return <div className="wmux-git-note">{t('git.loading')}</div>;
   if (groups.length === 0) return <div className="wmux-git-note" data-git-all-empty>{t('git.allRepos.empty')}</div>;
+  const labelled = sections.some((sec) => sec.project !== null);
   return (
     <div data-git-all-repos>
-      {groups.map((g) => {
-        // Open by default: the active repo, and the one holding the selection.
-        const isOpen = open[g.key] ?? (g.active || sel?.repoPath === g.prPath);
-        return (
-          <section key={g.key} className="wmux-git-group" data-git-repo-group={g.name} aria-label={g.name}>
-            <button
-              type="button"
-              className={`wmux-git-group-head ${FOCUS_RING}`}
-              aria-expanded={isOpen}
-              onClick={() => setOpen((m) => ({ ...m, [g.key]: !isOpen }))}
-            >
-              <span className="wmux-git-chevron" data-open={isOpen ? 'true' : undefined} aria-hidden="true"><IconChevron size={12} /></span>
-              <span className="wmux-git-group-name">{g.name}</span>
-              <span className="wmux-git-group-meta">{t(g.workspaceCount === 1 ? 'git.allRepos.workspacesOne' : 'git.allRepos.workspaces', { count: g.workspaceCount })}</span>
-            </button>
-            {isOpen && (
-              <RepoList
-                tab={tab}
-                repoPath={g.prPath}
-                refreshKey={refreshKey}
-                active={g.active}
-                filter={filter}
-                onFilter={onFilter}
-                selected={sel && sel.repoPath === g.prPath ? sel.number : null}
-                onSelect={(n) => onSelect(g.prPath, n)}
-                onItems={publish(g.prPath)}
-                dragContext={{ repoPath: g.prPath, ...(owners[g.prPath] ? { workspaceId: owners[g.prPath] } : {}) }}
-              />
-            )}
-          </section>
-        );
-      })}
+      {sections.map((sec) => (
+        <div key={sec.project?.id ?? '\0none'} className="wmux-git-project" data-git-project-section={sec.project?.id ?? ''}>
+          {labelled && (
+            <h3 className="wmux-git-project-head">{sec.project?.name ?? t('git.allRepos.noProject')}</h3>
+          )}
+          {sec.groups.map((g) => {
+            // Open by default: the active repo, and the one holding the selection.
+            const isOpen = open[g.key] ?? (g.active || sel?.repoPath === g.prPath);
+            return (
+              <section key={g.key} className="wmux-git-group" data-git-repo-group={g.name} aria-label={g.name}>
+                <button
+                  type="button"
+                  className={`wmux-git-group-head ${FOCUS_RING}`}
+                  aria-expanded={isOpen}
+                  onClick={() => setOpen((m) => ({ ...m, [g.key]: !isOpen }))}
+                >
+                  <span className="wmux-git-chevron" data-open={isOpen ? 'true' : undefined} aria-hidden="true"><IconChevron size={12} /></span>
+                  <span className="wmux-git-group-name">{g.name}</span>
+                  <span className="wmux-git-group-meta">{t(g.workspaceCount === 1 ? 'git.allRepos.workspacesOne' : 'git.allRepos.workspaces', { count: g.workspaceCount })}</span>
+                </button>
+                {isOpen && (
+                  <RepoList
+                    tab={tab}
+                    repoPath={g.prPath}
+                    refreshKey={refreshKey}
+                    active={g.active}
+                    filter={filter}
+                    onFilter={onFilter}
+                    selected={sel && sel.repoPath === g.prPath ? sel.number : null}
+                    onSelect={(n) => onSelect(g.prPath, n)}
+                    onItems={publish(g.prPath)}
+                    dragContext={{ repoPath: g.prPath, ...(owners[g.prPath] ? { workspaceId: owners[g.prPath] } : {}) }}
+                  />
+                )}
+              </section>
+            );
+          })}
+        </div>
+      ))}
     </div>
   );
 }
