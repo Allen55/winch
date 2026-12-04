@@ -19,7 +19,8 @@ import { useCallback, useId, useRef, useState } from 'react';
 import { useStore } from '../../stores';
 import { selectWorkspaceAttentionClasses } from '../../stores/selectors/fleet';
 import { StatusMarkView } from './AgentMarks';
-import { projectDropMove, projectStatusRollup, sessionDropFiles } from './workspaceGroupRows';
+import { projectDropMove, projectPrChecks, projectStatusRollup, sessionDropFiles } from './workspaceGroupRows';
+import { CheckMark } from '../Git/PrChecks';
 import { WORKSPACE_COLOR_HEX, WORKSPACE_COLOR_IDS, workspaceColorHex, workspaceColorLabelKey } from '../../../shared/workspaceColors';
 import { useT } from '../../hooks/useT';
 import { FOCUS_RING } from '../focusRing';
@@ -66,6 +67,10 @@ export default function WorkspaceGroupSection({ group, count, forceOpen = false,
   });
   const [rollupStatus, rollupCount] = rollupKey.split(':') as ['awaiting_input' | 'error' | 'running' | 'idle', string];
   const needsYou = Number(rollupCount);
+  // The worst CI state among the project's open PRs (Winch slice 05), from
+  // the PR state each row already carries: no gh call of its own, and
+  // nothing without gh (no row then has a PR).
+  const prChecks = useStore((s) => projectPrChecks(s.workspaces.filter((w) => w.groupId === group.id).map((w) => w.metadata?.pr)));
   // A session row or another project header is being dragged over this one.
   const [dropMark, setDropMark] = useState(false);
   const open = forceOpen || !group.collapsed;
@@ -177,6 +182,7 @@ export default function WorkspaceGroupSection({ group, count, forceOpen = false,
     count > 0 ? String(count) : '',
     group.pinned ? t('sidebar.groups.pinned') : '',
     statusWords,
+    prChecks ? t(`workspace.prChecks.${prChecks}`) : '',
     hidesActive ? t('sidebar.groups.holdsActive') : '',
   ].filter(Boolean).join(', ');
   const title = [group.name, group.folder, hidesActive ? t('sidebar.groups.holdsActive') : ''].filter(Boolean).join(' · ');
@@ -244,6 +250,11 @@ export default function WorkspaceGroupSection({ group, count, forceOpen = false,
             <span aria-hidden="true" data-project-status={rollupStatus} className="flex flex-none items-center gap-1">
               <StatusMarkView status={rollupStatus} neutralRunning quiet />
               {needsYou > 0 && <span className="tabular-nums text-[11px] text-[var(--attention-text)]">{needsYou}</span>}
+            </span>
+          )}
+          {prChecks && (
+            <span aria-hidden="true" data-project-checks={prChecks} className="flex flex-none items-center">
+              <CheckMark bucket={prChecks === 'failing' ? 'fail' : 'pending'} />
             </span>
           )}
           {count > 0 && <span aria-hidden="true" className="tabular-nums wmux-ws-group-count">{count}</span>}
