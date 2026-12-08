@@ -69,3 +69,13 @@ npm run lint
   Report a failure as yours only if it does not reproduce on the base commit.
 - **Runtime suite:** `npm run test:runtime` needs real Chrome and network access.
 - **Driving the real app:** `.claude/skills/verify-wmux/SKILL.md` documents the `scripts/control-wmux.mjs` driver; it needs a packaged build.
+
+## CI gate policy for agents
+
+Applies to every PR. Do not describe a check as required unless branch protection says so.
+
+- Prefer the fast checks (`npm run typecheck`, focused `vitest` paths, lint) before pushing. Browser, runtime, Windows, cross-platform and long-running lanes are deep CI: do not wait on them in a loop and do not add labels or dispatch them just to re-roll a result.
+- Never use wall-clock timing as pass or fail in a test. Record timings and compare to a baseline with a wide tolerance.
+- When a check you are waiting on fails: read the log and make one fix attempt per distinct failure signature. If the same error appears twice, or it also fails on the base commit, stop and comment on the PR with the log excerpt and whether it reproduces on base. Do not re-run hoping for a pass, and do not disable a check without an issue that explains why.
+- A test that fails twice with no real bug is quarantined to the weekly flaky lane under its own issue.
+- Test logic below the UI first. Reach for the driven-app or Chrome lanes only when the behavior cannot be checked lower.
