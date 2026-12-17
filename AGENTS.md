@@ -79,3 +79,11 @@ Applies to every PR. Do not describe a check as required unless branch protectio
 - When a check you are waiting on fails: read the log and make one fix attempt per distinct failure signature. If the same error appears twice, or it also fails on the base commit, stop and comment on the PR with the log excerpt and whether it reproduces on base. Do not re-run hoping for a pass, and do not disable a check without an issue that explains why.
 - A test that fails twice with no real bug is quarantined to the weekly flaky lane under its own issue.
 - Test logic below the UI first. Reach for the driven-app or Chrome lanes only when the behavior cannot be checked lower.
+
+## Agent-owned migrations (mandatory)
+
+- Never require Allen to manually execute database migrations, SQL scripts, schema pushes, or data backfills. The implementing agent owns the full migration lifecycle: generate, review, execute through approved tooling or deployment automation, verify, and report the result.
+- For every schema or data change, include the migration files, an idempotent/repeatable execution path where feasible, compatibility safeguards, and verification. Prefer automated deployment-time migrations with clear failure handling; do not assume a migration ran merely because code deployed.
+- Preserve existing data. Obtain Allen's explicit approval before destructive production changes (drops, irreversible rewrites, data deletion), and use backups and a tested recovery plan where warranted.
+- Never bypass permissions, fabricate credentials, or expose secrets. If access is missing, automate everything possible and report the precise authorization or connection needed; do not delegate migration commands to Allen as the default workaround.
+- Do not mark work complete until the migration has been applied and verified in the intended environment, or clearly mark it blocked/not deployed with the exact reason.
